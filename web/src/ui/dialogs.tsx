@@ -1,0 +1,324 @@
+import qrcode from 'qrcode-generator'
+import { useEffect, useMemo, useState } from 'react'
+
+import { Limits } from '../engine/limits.ts'
+import { desktop, type PhoneShare } from '../platform/desktop.ts'
+import { library, type StoredPack } from '../store/library.ts'
+import { type ThemePreference, updateSettings, useSettings } from '../store/settings.ts'
+import { ConfirmDialog, Dialog, errorMessage, Icon, Progress, Segmented, SwitchRow, useToast } from './controls.tsx'
+import { Format } from './format.ts'
+import { ShapeGlyph, shapeTitles } from './shapes.tsx'
+
+// MARK: - Pack name
+
+export function PackDialog({
+  pack,
+  onClose,
+  onSaved,
+}: {
+  pack: StoredPack | null
+  onClose: () => void
+  onSaved: (pack: StoredPack) => void
+}) {
+  const settings = useSettings()
+  const [name, setName] = useState(pack?.name ?? '')
+  const [publisher, setPublisher] = useState(pack?.publisher ?? (settings.publisher || ''))
+  const save = () => {
+    if (!name.trim()) return
+    if (pack) {
+      library.renamePack(pack.id, name, publisher)
+      onSaved(library.pack(pack.id)!)
+    } else {
+      onSaved(library.createPack(name, publisher || 'StickerIt'))
+      if (publisher.trim() && !settings.publisher) updateSettings({ publisher: publisher.trim() })
+    }
+    onClose()
+  }
+  return (
+    <Dialog
+      title={pack ? 'Rinomina il pacchetto' : 'Nuovo pacchetto'}
+      onClose={onClose}
+      width={440}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>
+            Annulla
+          </button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={!name.trim()}>
+            {pack ? 'Salva' : 'Crea pacchetto'}
+          </button>
+        </>
+      }
+    >
+      <form
+        style={{ display: 'grid', gap: 14 }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          save()
+        }}
+      >
+        <label className="field">
+          <span className="field-label">Nome</span>
+          <input className="input" value={name} maxLength={Limits.maxTextLength} placeholder="Per esempio: Meme di classe" onChange={(event) => setName(event.target.value)} data-autofocus />
+        </label>
+        <label className="field">
+          <span className="field-label">Autore</span>
+          <input className="input" value={publisher} maxLength={Limits.maxTextLength} placeholder="Il tuo nome" onChange={(event) => setPublisher(event.target.value)} />
+          <span className="field-hint">WhatsApp mostra nome e autore sotto il pacchetto.</span>
+        </label>
+        <button type="submit" hidden />
+      </form>
+    </Dialog>
+  )
+}
+
+// MARK: - Settings
+
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const settings = useSettings()
+  const toast = useToast()
+  const [usage, setUsage] = useState<number | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
+  useEffect(() => {
+    void library.storageEstimate().then(setUsage)
+  }, [])
+
+  return (
+    <Dialog title="Impostazioni" onClose={onClose} width={520}>
+      <section className="inspector-section">
+        <h3>Pacchetti</h3>
+        <label className="field">
+          <span className="field-label">Autore predefinito</span>
+          <input
+            className="input"
+            value={settings.publisher}
+            maxLength={Limits.maxTextLength}
+            placeholder="Il tuo nome"
+            onChange={(event) => updateSettings({ publisher: event.target.value })}
+          />
+        </label>
+      </section>
+      <section className="inspector-section">
+        <h3>Nuovi sticker</h3>
+        <span className="field-label">Forma predefinita</span>
+        <Segmented
+          label="Forma predefinita"
+          value={settings.defaultShape}
+          onChange={(defaultShape) => updateSettings({ defaultShape })}
+          options={(['square', 'rounded', 'circle'] as const).map((shape) => ({ value: shape, label: shapeTitles[shape], icon: <ShapeGlyph shape={shape} /> }))}
+        />
+        <SwitchRow label="Bordo bianco" checked={settings.defaultOutline} onChange={(defaultOutline) => updateSettings({ defaultOutline })} />
+        <SwitchRow
+          label="Uniforma il volume"
+          description="Porta ogni suono allo stesso livello, come consiglia WhatsApp."
+          checked={settings.normalizeAudio}
+          onChange={(normalizeAudio) => updateSettings({ normalizeAudio })}
+        />
+      </section>
+      <section className="inspector-section">
+        <h3>Aspetto</h3>
+        <Segmented<ThemePreference>
+          label="Tema"
+          value={settings.theme}
+          onChange={(theme) => updateSettings({ theme })}
+          options={[
+            { value: 'system', label: 'Sistema', icon: <Icon name="circle-half-stroke" /> },
+            { value: 'light', label: 'Chiaro', icon: <Icon name="sun" /> },
+            { value: 'dark', label: 'Scuro', icon: <Icon name="moon" /> },
+          ]}
+        />
+      </section>
+      <section className="inspector-section">
+        <h3>Dati</h3>
+        <p className="muted" style={{ fontSize: 13.5 }}>
+          Gli sticker restano su questo computer, nel browser{usage !== null ? ` (${Format.bytes(usage)} usati)` : ''}. Niente viene caricato su server.
+        </p>
+        <div className="button-row">
+          <button type="button" className="btn btn-danger" onClick={() => setConfirmClear(true)}>
+            <Icon name="trash-can" />
+            Elimina tutti gli sticker
+          </button>
+        </div>
+      </section>
+      {confirmClear ? (
+        <ConfirmDialog
+          title="Eliminare tutti gli sticker?"
+          message="Tutti i pacchetti e gli sticker salvati qui verranno eliminati. Quelli già aggiunti a WhatsApp restano sul telefono."
+          confirmLabel="Elimina tutto"
+          danger
+          onConfirm={() => {
+            void library.clearAll().then(() => toast('Libreria svuotata.', 'success'))
+          }}
+          onClose={() => setConfirmClear(false)}
+        />
+      ) : null}
+    </Dialog>
+  )
+}
+
+// MARK: - Help
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Come funziona" onClose={onClose} width={640}>
+      <section className="help-section">
+        <h3>
+          <Icon name="wand-magic" />
+          Creare uno sticker
+        </h3>
+        <ol className="steps-list">
+          <li>
+            Scegli un <b>video</b>, un <b>audio</b> (anche una canzone) o una <b>foto</b>.
+          </li>
+          <li>
+            Trascina l'onda sonora per scegliere il momento: fino a <b>10 secondi</b>.
+          </li>
+          <li>Scegli forma, inquadratura e un testo, poi premi Crea sticker e salvalo in un pacchetto.</li>
+        </ol>
+      </section>
+      <section className="help-section">
+        <h3>
+          <Icon name="apple" brand />
+          Su iPhone
+        </h3>
+        <p>
+          Installa l'app StickerIt, poi apri il pacchetto <span className="code">.stickerit</span> (da AirDrop, File o con il codice QR del programma per
+          Windows) e tocca Aggiungi a WhatsApp. I suoni restano attaccati agli sticker.
+        </p>
+      </section>
+      <section className="help-section">
+        <h3>
+          <Icon name="android" brand />
+          Su Android
+        </h3>
+        <p>
+          Scarica il video MP4 dello sticker e mandalo sul telefono. In WhatsApp apri una chat, tocca l'icona degli sticker, poi Crea sticker, scegli il video e
+          attiva il suono.
+        </p>
+      </section>
+      <section className="help-section">
+        <h3>
+          <Icon name="list-check" />
+          Requisiti di WhatsApp
+        </h3>
+        <table className="rules-table">
+          <tbody>
+            <tr>
+              <td>Sticker per pacchetto</td>
+              <td>da 3 a 30</td>
+            </tr>
+            <tr>
+              <td>Immagine</td>
+              <td>WebP animato 512 × 512, al massimo 500 KB</td>
+            </tr>
+            <tr>
+              <td>Suono</td>
+              <td>Opus mono, al massimo 10 secondi e 256 KB</td>
+            </tr>
+            <tr>
+              <td>Emoji</td>
+              <td>fino a 3 per sticker</td>
+            </tr>
+            <tr>
+              <td>Versione di WhatsApp</td>
+              <td>2.26.48 o successiva per i suoni</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="faint" style={{ fontSize: 12.5 }}>
+          StickerIt controlla ogni sticker prima di salvarlo: se uno solo non rispetta le regole, WhatsApp rifiuta l'intero pacchetto. Su WhatsApp Web e Desktop
+          i suoni degli sticker non sono ancora disponibili.
+        </p>
+      </section>
+      <section className="help-section">
+        <h3>
+          <Icon name="shield-halved" />
+          Privacy
+        </h3>
+        <p>Video, audio e sticker vengono elaborati sul tuo dispositivo. Usa solo contenuti che hai il diritto di condividere.</p>
+      </section>
+    </Dialog>
+  )
+}
+
+// MARK: - Send to iPhone (Windows program)
+
+export function PhoneDialog({ pack, onClose }: { pack: StoredPack; onClose: () => void }) {
+  const [share, setShare] = useState<PhoneShare | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    library
+      .exportPackFile(pack.id)
+      .then((blob) => desktop.sharePack(blob, pack.name))
+      .then((result) => alive && setShare(result))
+      .catch((caught) => alive && setError(errorMessage(caught)))
+    return () => {
+      alive = false
+      void desktop.stopSharing().catch(() => undefined)
+    }
+  }, [pack.id, pack.name])
+
+  const svg = useMemo(() => {
+    if (!share) return ''
+    const code = qrcode(0, 'M')
+    code.addData(share.importURL)
+    code.make()
+    return code.createSvgTag({ cellSize: 4, margin: 0, scalable: true })
+  }, [share])
+
+  return (
+    <Dialog title="Invia all'iPhone" onClose={onClose} width={600}>
+      {error ? (
+        <div className="notice notice-error">
+          <Icon name="circle-exclamation" />
+          <span>{error}</span>
+        </div>
+      ) : (
+        <div className="qr-layout">
+          <div className="qr-code" aria-label="Codice QR del pacchetto">
+            {share ? <div dangerouslySetInnerHTML={{ __html: svg }} style={{ width: '100%', height: '100%' }} /> : <Progress value={null} />}
+          </div>
+          <ol className="steps-list">
+            <li>
+              Collega l'iPhone alla <b>stessa rete Wi-Fi</b> di questo computer.
+            </li>
+            <li>
+              Inquadra il codice con la <b>Fotocamera</b> e tocca il link: si apre l'app StickerIt.
+            </li>
+            <li>
+              Nell'app tocca <b>Aggiungi a WhatsApp</b>.
+            </li>
+          </ol>
+        </div>
+      )}
+      {share ? (
+        <p className="faint" style={{ fontSize: 12.5 }}>
+          Il pacchetto resta disponibile finché questa finestra è aperta. Da altri dispositivi puoi scaricarlo da <span className="code">{share.downloadURL}</span>
+        </p>
+      ) : null}
+    </Dialog>
+  )
+}
+
+// MARK: - Long tasks
+
+export function TaskDialog({ title, message, progress, onCancel }: { title: string; message: string; progress: number | null; onCancel?: () => void }) {
+  return (
+    <div className="overlay">
+      <div className="busy-card" role="alertdialog" aria-label={title}>
+        <strong>{title}</strong>
+        <span className="muted">{message}</span>
+        <Progress value={progress} />
+        {onCancel ? (
+          <div className="button-row" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={onCancel}>
+              Annulla
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
