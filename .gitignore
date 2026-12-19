@@ -1,0 +1,30 @@
+# macOS / Xcode
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+.build/
+.swiftpm/
+ios/StickerKit/Package.resolved
+
+# Windows / .NET
+bin/
+obj/
+*.user
+.vs/
+windows/publish/
+windows/tools/
+
+# Web
+node_modules/
+web/dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local
+*.log
+.env
