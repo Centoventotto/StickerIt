@@ -13,7 +13,7 @@ public struct WebPInfo: Sendable, Equatable {
     public var minFrameDurationMs: Int { frameDurationsMs.min() ?? 0 }
 }
 
-public struct DecodedFrame {
+public struct DecodedFrame: @unchecked Sendable {
     public var image: CGImage
     public var durationMs: Int
 }

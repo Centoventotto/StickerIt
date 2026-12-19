@@ -76,7 +76,7 @@ public struct StickerRecipe: Codable, Hashable, Sendable {
         self.framesPerSecond = framesPerSecond
     }
 
-    var renderStyle: RenderStyle {
+    public var renderStyle: RenderStyle {
         RenderStyle(crop: style.crop, shape: style.shape, outline: style.outline, caption: style.caption)
     }
 
@@ -100,6 +100,15 @@ public struct ComposedSticker: Sendable {
     public var durationMs: Int
     public var frameCount: Int
     public var quality: Float
+
+    public init(webp: Data, sound: Data?, thumbnailPNG: Data, durationMs: Int, frameCount: Int, quality: Float) {
+        self.webp = webp
+        self.sound = sound
+        self.thumbnailPNG = thumbnailPNG
+        self.durationMs = durationMs
+        self.frameCount = frameCount
+        self.quality = quality
+    }
 }
 
 public struct ComposeProgress: Sendable {
@@ -271,7 +280,7 @@ public enum StickerComposer {
     }
 
     /// Plays a short video again from `origin` when the sticker is longer than what is left of it.
-    static func wrappedTime(_ time: Double, origin: Double, length: Double) -> Double {
+    public static func wrappedTime(_ time: Double, origin: Double, length: Double) -> Double {
         guard length > 0 else { return max(0, time) }
         let usable = length - origin
         if usable <= 0.1 { return max(0, length - 0.05) }

@@ -34,6 +34,8 @@ public enum NativeVideoExporter {
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: 2_500_000,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoAllowFrameReorderingKey: false,
+                AVVideoMaxKeyFrameIntervalKey: 30,
             ] as [String: Any],
         ])
         videoInput.expectsMediaDataInRealTime = false
@@ -69,7 +71,8 @@ public enum NativeVideoExporter {
             throw StickerError.videoExportFailed("formato audio")
         }
 
-        // Feed both tracks in time order: the writer interleaves them and stalls if one runs far ahead.
+        // Feed each track whenever the writer asks for it. Encoders hold back a few frames, so
+        // waiting on one track while the other is starved would stall the writer.
         var videoTimeMs = 0
         var frameIndex = 0
         var videoDone = false
@@ -77,39 +80,54 @@ public enum NativeVideoExporter {
         var audioDone = audioInput == nil
         let samples = pcm?.samples ?? []
         let chunk = 4_800
+        var lastProgress = Date()
 
         while !videoDone || !audioDone {
             try Task.checkCancellation()
-            let audioTimeMs = audioDone ? Int.max : audioOffset * 1000 / Int(PCMAudio.sampleRate)
-            if !videoDone && (audioDone || videoTimeMs <= audioTimeMs) {
+            if writer.status == .failed {
+                throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "scrittura")
+            }
+            var progressed = false
+
+            if !videoDone && videoInput.isReadyForMoreMediaData {
                 if videoTimeMs >= totalMs {
                     videoInput.markAsFinished()
                     videoDone = true
-                    continue
+                } else {
+                    let frame = frames[frameIndex % frames.count]
+                    let buffer = try pixelBuffer(for: frame.image, size: size, background: background, pool: adaptor.pixelBufferPool)
+                    guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(videoTimeMs), timescale: 1000)) else {
+                        throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "fotogramma")
+                    }
+                    videoTimeMs += max(1, frame.durationMs)
+                    frameIndex += 1
                 }
-                try await waitUntilReady(videoInput, writer: writer)
-                let frame = frames[frameIndex % frames.count]
-                let buffer = try pixelBuffer(for: frame.image, size: size, background: background, pool: adaptor.pixelBufferPool)
-                guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(videoTimeMs), timescale: 1000)) else {
-                    throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "fotogramma")
-                }
-                videoTimeMs += max(1, frame.durationMs)
-                frameIndex += 1
-            } else if let audioInput {
+                progressed = true
+            }
+
+            if !audioDone, let audioInput, audioInput.isReadyForMoreMediaData {
                 if audioOffset >= samples.count {
                     audioInput.markAsFinished()
                     audioDone = true
-                    continue
+                } else {
+                    let count = min(chunk, samples.count - audioOffset)
+                    let buffer = try audioSampleBuffer(samples[audioOffset..<(audioOffset + count)], format: audioFormat, startSample: audioOffset)
+                    guard audioInput.append(buffer) else {
+                        throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "audio")
+                    }
+                    audioOffset += count
                 }
-                try await waitUntilReady(audioInput, writer: writer)
-                let count = min(chunk, samples.count - audioOffset)
-                let buffer = try audioSampleBuffer(samples[audioOffset..<(audioOffset + count)], format: audioFormat, startSample: audioOffset)
-                guard audioInput.append(buffer) else {
-                    throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "audio")
-                }
-                audioOffset += count
+                progressed = true
+            }
+
+            if progressed {
+                lastProgress = Date()
             } else {
-                audioDone = true
+                if Date().timeIntervalSince(lastProgress) > 20 {
+                    writer.cancelWriting()
+                    throw StickerError.videoExportFailed("il codificatore video non risponde")
+                }
+                try await Task.sleep(nanoseconds: 2_000_000)
             }
         }
 
@@ -117,15 +135,6 @@ public enum NativeVideoExporter {
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "chiusura del file")
-        }
-    }
-
-    private static func waitUntilReady(_ input: AVAssetWriterInput, writer: AVAssetWriter) async throws {
-        while !input.isReadyForMoreMediaData {
-            if writer.status == .failed {
-                throw StickerError.videoExportFailed(writer.error?.localizedDescription ?? "scrittura")
-            }
-            try await Task.sleep(nanoseconds: 2_000_000)
         }
     }
 

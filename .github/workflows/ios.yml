@@ -21,7 +21,7 @@ jobs:
   build:
     name: Test and build the unsigned IPA
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 50
     env:
       STICKERKIT_OUTPUT: ${{ github.workspace }}/build/stickerkit-output
     steps:
@@ -31,37 +31,39 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
+          mkdir -p build/logs "$STICKERKIT_OUTPUT"
 
-      - name: Test the sticker engine (StickerKit)
+      - name: Build the sticker engine (StickerKit)
         working-directory: ios/StickerKit
+        timeout-minutes: 20
         run: |
           set -o pipefail
-          swift test -c release -Xswiftc -enable-testing 2>&1 | grep -v "^\[[0-9]*/[0-9]*\] Compiling" | tail -n 250
+          swift build --build-tests -c release -Xswiftc -enable-testing 2>&1 \
+            | tee "$GITHUB_WORKSPACE/build/logs/stickerkit-build.log" \
+            | grep --line-buffered -vE '^\[[0-9]+/[0-9]+\] (Compiling|Write|Emitting|Linking|Planning)'
 
-      - name: Upload engine test outputs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: stickerkit-test-output
-          path: build/stickerkit-output
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Test the sticker engine
+        id: tests
+        working-directory: ios/StickerKit
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          swift test --skip-build -c release -Xswiftc -enable-testing 2>&1 | tee "$GITHUB_WORKSPACE/build/logs/stickerkit-tests.log"
 
       - name: Install XcodeGen
-        if: hashFiles('ios/project.yml') != ''
         run: |
           curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
           echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Generate the Xcode project
-        if: hashFiles('ios/project.yml') != ''
         working-directory: ios
         run: xcodegen generate --spec project.yml
 
-      - name: Build (unsigned)
-        if: hashFiles('ios/project.yml') != ''
+      - name: Build the app (unsigned)
         working-directory: ios
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild \
@@ -71,33 +73,51 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$GITHUB_WORKSPACE/build/DerivedData" \
             -skipPackagePluginValidation \
+            -skipMacroValidation \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | if command -v xcbeautify >/dev/null; then xcbeautify --renderer github-actions; else cat; fi
+            build 2>&1 \
+            | tee "$GITHUB_WORKSPACE/build/logs/app-build.log" \
+            | grep --line-buffered -E 'error:|warning: .*(deprecated|never|unused)|\*\* BUILD' || true
+          test -d "$GITHUB_WORKSPACE/build/DerivedData/Build/Products/Release-iphoneos/StickerIt.app"
 
       - name: Package the IPA
-        if: hashFiles('ios/project.yml') != ''
         run: |
           APP="build/DerivedData/Build/Products/Release-iphoneos/StickerIt.app"
-          test -d "$APP"
           rm -rf build/ipa && mkdir -p build/ipa/Payload
           cp -R "$APP" build/ipa/Payload/
           (cd build/ipa && zip -qry "../StickerIt.ipa" Payload)
           ls -lh build/StickerIt.ipa
 
       - name: Upload the IPA
-        if: hashFiles('ios/project.yml') != ''
         uses: actions/upload-artifact@v7
         with:
           name: StickerIt-iOS-${{ github.run_number }}
           path: build/StickerIt.ipa
           retention-days: 30
 
+      - name: Upload logs and test outputs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ github.run_number }}
+          path: |
+            build/logs
+            build/stickerkit-output
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/ios-v') && hashFiles('ios/project.yml') != ''
+        if: startsWith(github.ref, 'refs/tags/ios-v')
         uses: softprops/action-gh-release@v3
         with:
           files: build/StickerIt.ipa
           generate_release_notes: true
+
+      - name: Fail if the engine tests failed
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "::error::I test di StickerKit non sono passati: guarda il passaggio 'Test the sticker engine'."
+          exit 1

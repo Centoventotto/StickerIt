@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 
 /// Reads upright frames from a movie file.
-public final class VideoFrameExtractor {
+public final class VideoFrameExtractor: @unchecked Sendable {
     public let url: URL
     public let duration: Double
     /// Size of the frames once rotated upright.
@@ -57,6 +57,8 @@ public final class VideoFrameExtractor {
                 collector.receive(key: key, image: result == .succeeded ? image : nil)
             }
         }
+        // The generator stops calling back if it is released before it finishes.
+        withExtendedLifetime(generator) {}
 
         guard !decoded.isEmpty else { throw StickerError.unreadableMedia("fotogrammi video") }
         let sortedKeys = decoded.keys.sorted()
