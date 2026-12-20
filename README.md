@@ -189,6 +189,10 @@ Per i test del motore: `cd ios/StickerKit && swift test`.
 
 È un file JSON (tipo `application/vnd.stickerit+json`) con nome, autore, icona e sticker: immagini WebP e suoni Opus in base64. Lo usano tutte le versioni di StickerIt per scambiarsi i pacchetti.
 
+## Sicurezza
+
+[SECURITY.md](SECURITY.md) spiega cosa fanno le app (connessioni, programmi eseguiti, permessi), cosa ha controllato la revisione del codice e come segnalare un problema.
+
 ## Componenti open source
 
 - **iPhone**: [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD 3-Clause) tramite [SDWebImage/libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode), [Opus](https://opus-codec.org) (BSD 3-Clause) tramite [alta/swift-opus](https://github.com/alta/swift-opus), [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT).

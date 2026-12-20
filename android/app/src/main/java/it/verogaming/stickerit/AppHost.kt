@@ -1,6 +1,7 @@
 package it.verogaming.stickerit
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -22,6 +23,8 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -328,6 +331,7 @@ class AppHost(private val activity: MainActivity) {
 
     /** Copies a shared file into the app: the permission to read it ends with the sharing app's intent. */
     private fun importUri(uri: Uri): JSONObject {
+        if (isOwnPrivateUri(uri)) throw IOException("Refused: $uri points to StickerIt's own data")
         val resolver = context.contentResolver
         var name: String? = null
         if (uri.scheme == "content") {
@@ -341,40 +345,74 @@ class AppHost(private val activity: MainActivity) {
             android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type)?.let { fileName += ".$it" }
         }
         val (token, file) = files.create(fileName)
-        val input = resolver.openInputStream(uri) ?: throw IOException("No stream for $uri")
-        input.use { source -> file.outputStream().use { source.copyTo(it) } }
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IOException("No stream for $uri")
+            input.use { source -> file.outputStream().use { copyLimited(source, it, MAX_INCOMING_BYTES) } }
+        } catch (error: Exception) {
+            files.remove(token)
+            throw error
+        }
         val mime = mimeTypeOf(fileName) ?: type ?: "application/octet-stream"
         return files.publish(token, file, fileName, mime)
     }
 
-    /** stickerit://import?url=http://... : a pack offered by the Windows program on the same Wi-Fi. */
+    /**
+     * Another app could hand StickerIt a file:// path inside StickerIt's own data, or a URI of its own
+     * providers, to make it read its private files: those are never opened.
+     */
+    private fun isOwnPrivateUri(uri: Uri): Boolean = when (uri.scheme) {
+        "content" -> uri.authority.orEmpty().let { it == context.packageName || it.startsWith("${context.packageName}.") }
+        "file" -> {
+            val target = try {
+                uri.path?.let { File(it).canonicalPath }
+            } catch (error: IOException) {
+                null
+            }
+            target == null || listOf(context.dataDir, context.filesDir, context.cacheDir).any { folder ->
+                val root = folder.canonicalPath
+                target == root || target.startsWith(root + File.separator)
+            }
+        }
+        else -> true
+    }
+
+    /**
+     * stickerit://import?url=http://192.168.1.20:8787/... : a pack offered by the Windows program on
+     * the same Wi-Fi. Any web page can open such a link, so only addresses of the local network are
+     * accepted, and nothing is downloaded until the person confirms.
+     */
     private fun importRemotePack(link: Uri) {
-        val url = link.getQueryParameter("url")
-        val parsed = url?.let { Uri.parse(it) }
-        if (parsed == null || (parsed.scheme != "http" && parsed.scheme != "https")) {
-            toast(R.string.pack_download_failed)
+        val parsed = link.getQueryParameter("url")?.let { Uri.parse(it) }
+        val host = parsed?.host
+        if (parsed == null || (parsed.scheme != "http" && parsed.scheme != "https") || host == null || !isLocalNetworkHost(host)) {
+            toast(R.string.pack_link_invalid)
             return
         }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.pack_import_title)
+            .setMessage(activity.getString(R.string.pack_import_message, host))
+            .setPositiveButton(R.string.pack_import_confirm) { _, _ -> downloadRemotePack(parsed) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun downloadRemotePack(url: Uri) {
         toast(R.string.pack_downloading)
         executor.execute {
             try {
-                val request = Request.Builder().url(parsed.toString()).header("User-Agent", "StickerIt Android").build()
-                Http.client.newCall(request).execute().use { response ->
+                val request = Request.Builder().url(url.toString()).header("User-Agent", "StickerIt Android").build()
+                // No redirects: the pack has to come from the computer that was confirmed.
+                val client = Http.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+                client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    var fileName = safeFileName(Uri.decode(parsed.lastPathSegment.orEmpty()), "Pacchetto")
+                    var fileName = safeFileName(Uri.decode(url.lastPathSegment.orEmpty()), "Pacchetto")
                     if (!fileName.endsWith(".$PACK_EXTENSION")) fileName += ".$PACK_EXTENSION"
                     val (token, file) = files.create(fileName)
-                    file.outputStream().use { output ->
-                        val input = response.body.byteStream()
-                        val buffer = ByteArray(64 * 1024)
-                        var total = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            total += read
-                            if (total > MAX_PACK_BYTES) throw IOException("Pack too large")
-                            output.write(buffer, 0, read)
-                        }
+                    try {
+                        file.outputStream().use { output -> copyLimited(response.body.byteStream(), output, MAX_PACK_BYTES) }
+                    } catch (error: Exception) {
+                        files.remove(token)
+                        throw error
                     }
                     val item = files.publish(token, file, fileName, PACK_MIME_TYPE)
                     main.post { deliverIncoming(JSONObject().put("files", JSONArray().put(item)).put("links", JSONArray())) }
@@ -479,6 +517,29 @@ class AppHost(private val activity: MainActivity) {
     companion object {
         private const val TAG = "StickerIt"
         private const val MAX_PACK_BYTES = 64L * 1024 * 1024
+
+        /** Files received from other apps: long videos fit, a stream that never ends does not. */
+        private const val MAX_INCOMING_BYTES = 2L * 1024 * 1024 * 1024
+
+        private fun copyLimited(input: InputStream, output: OutputStream, limit: Long) {
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > limit) throw IOException("More than $limit bytes")
+                output.write(buffer, 0, read)
+            }
+        }
+
+        /** Private IPv4 addresses and .local names: where the Windows program serves packs. */
+        fun isLocalNetworkHost(host: String): Boolean {
+            if (host.endsWith(".local", ignoreCase = true)) return true
+            val octets = host.split('.').map { it.toIntOrNull() ?: return false }
+            if (octets.size != 4 || octets.any { it !in 0..255 }) return false
+            return octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) || (octets[0] == 192 && octets[1] == 168)
+        }
     }
 }
 

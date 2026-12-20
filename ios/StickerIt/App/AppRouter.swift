@@ -7,6 +7,14 @@ extension UTType {
     static let stickerItPack = UTType(exportedAs: "it.verogaming.stickerit.pack", conformingTo: .data)
 }
 
+enum PackImportError: LocalizedError {
+    case tooLarge
+
+    var errorDescription: String? {
+        "Il pacchetto è troppo grande (più di 64 MB): non è un pacchetto creato con StickerIt."
+    }
+}
+
 struct AppMessage: Identifiable {
     let id = UUID()
     var title: String
@@ -20,7 +28,12 @@ final class AppRouter {
     var path: [UUID] = []
     var createRequest: CreateRequest?
     var message: AppMessage?
+    /// A pack link opened from outside, waiting for the person to confirm it.
+    var pendingImport: URL?
     private(set) var isImporting = false
+
+    /// Packs larger than this are refused (30 stickers with sounds stay far below).
+    static let maxPackBytes: Int64 = 64 * 1024 * 1024
 
     func newSticker(in packID: UUID? = nil) {
         createRequest = CreateRequest(media: nil, packID: packID)
@@ -45,16 +58,35 @@ final class AppRouter {
             return
         }
 
-        // stickerit://import?url=http://192.168.1.20:8787/pacchetto.stickerit (from the Windows program)
+        // stickerit://import?url=http://192.168.1.20:8787/pacchetto.stickerit (from the Windows program).
+        // Any web page can open such a link: only addresses of the local network are accepted, and
+        // nothing is downloaded until the person confirms.
         guard url.scheme?.lowercased() == "stickerit" else { return }
-        if url.host?.lowercased() == "import",
-           let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
-           let remote = URL(string: value),
-           let scheme = remote.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-            Task { await importPack(from: remote, library: library) }
+        if url.host?.lowercased() == "import" {
+            guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
+                  let remote = URL(string: value),
+                  let scheme = remote.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  let host = remote.host(), Self.isLocalNetworkHost(host) else {
+                message = AppMessage(
+                    title: "Link non valido",
+                    text: "StickerIt importa solo i pacchetti inviati dal programma per Windows sulla stessa rete Wi-Fi."
+                )
+                return
+            }
+            pendingImport = remote
         } else if url.host?.lowercased() == "new" {
             newSticker()
         }
+    }
+
+    /// Private IPv4 addresses and .local names: where the Windows program serves packs.
+    nonisolated static func isLocalNetworkHost(_ host: String) -> Bool {
+        if host.lowercased().hasSuffix(".local") { return true }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        let octets = parts.compactMap { Int($0) }
+        guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else { return false }
+        return octets[0] == 10 || (octets[0] == 172 && (16...31).contains(octets[1])) || (octets[0] == 192 && octets[1] == 168)
     }
 
     func importPack(from url: URL, library: LibraryStore) async {
@@ -65,13 +97,24 @@ final class AppRouter {
             if url.isFileURL {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(size) > Self.maxPackBytes {
+                    throw PackImportError.tooLarge
+                }
                 data = try Data(contentsOf: url)
             } else {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 30
-                let (body, response) = try await URLSession.shared.data(for: request)
+                let (bytes, response) = try await URLSession.shared.bytes(for: request)
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     throw DownloadError.badResponse(http.statusCode)
+                }
+                if response.expectedContentLength > Self.maxPackBytes {
+                    throw PackImportError.tooLarge
+                }
+                var body = Data()
+                for try await byte in bytes {
+                    body.append(byte)
+                    if Int64(body.count) > Self.maxPackBytes { throw PackImportError.tooLarge }
                 }
                 data = body
             }

@@ -466,7 +466,7 @@ internal sealed class LinkDownloader(ServedFiles files) : IDisposable
             foreach (var thumbnail in thumbnails.EnumerateArray())
             {
                 var url = Text(thumbnail, "url");
-                if (url == null || !url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) continue;
+                if (url == null || !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
                 list.Add((url, Number(thumbnail, "preference") ?? 0, Number(thumbnail, "width") ?? 0));
             }
         }
@@ -476,7 +476,7 @@ internal sealed class LinkDownloader(ServedFiles files) : IDisposable
             .Select(item => item.Url)
             .ToList();
         var best = Text(info, "thumbnail");
-        if (best != null) ordered.Insert(0, best);
+        if (best != null && best.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) ordered.Insert(0, best);
         return ordered
             .Distinct()
             .OrderBy(url => url.Contains(".webp", StringComparison.OrdinalIgnoreCase) ? 1 : 0)

@@ -7,4 +7,8 @@
     <string name="link_unavailable">Nessuna app può aprire questo link.</string>
     <string name="pack_downloading">Scarico il pacchetto…</string>
     <string name="pack_download_failed">Non riesco a scaricare il pacchetto: controlla di essere sulla stessa rete Wi-Fi del computer.</string>
+    <string name="pack_link_invalid">Questo link non arriva da un computer della tua rete: StickerIt importa solo i pacchetti inviati dal programma per Windows.</string>
+    <string name="pack_import_title">Importare il pacchetto?</string>
+    <string name="pack_import_message">Il pacchetto arriva da %1$s. Importalo solo se l\'hai inviato tu dal computer.</string>
+    <string name="pack_import_confirm">Importa</string>
 </resources>

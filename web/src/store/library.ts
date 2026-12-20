@@ -10,6 +10,8 @@ import { decodeAnimation } from '../engine/video-export.ts'
 import { validateAnimatedSticker } from '../engine/webp.ts'
 import { host, type WhatsAppPackUpload } from '../platform/host.ts'
 
+const maxPackFileBytes = 64 * 1024 * 1024
+
 export interface StoredSticker {
   id: string
   createdAt: number
@@ -340,6 +342,8 @@ export class LibraryStore {
 
   /** Adds the stickers of a .stickerit file as a new pack; invalid stickers are skipped. */
   async importPackFile(file: Blob): Promise<ImportResult> {
+    // 30 stickers with sounds stay well below this; larger files are not StickerIt packs.
+    if (file.size > maxPackFileBytes) throw new StickerError('Il pacchetto è troppo grande (più di 64 MB): non è un pacchetto creato con StickerIt.')
     const decoded = decodePackFile(await file.text())
     const pack = this.createPack(decoded.name, decoded.publisher)
     const accepted: StoredSticker[] = []

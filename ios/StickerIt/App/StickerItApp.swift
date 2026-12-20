@@ -42,6 +42,21 @@ struct RootView: View {
             .environment(library)
             .environment(router)
         }
+        .alert(
+            "Importare il pacchetto?",
+            isPresented: Binding(get: { router.pendingImport != nil }, set: { if !$0 { router.pendingImport = nil } }),
+            presenting: router.pendingImport
+        ) { remote in
+            Button("Importa") {
+                router.pendingImport = nil
+                Task { await router.importPack(from: remote, library: library) }
+            }
+            Button("Annulla", role: .cancel) {
+                router.pendingImport = nil
+            }
+        } message: { remote in
+            Text("Il pacchetto arriva da \(remote.host() ?? "un altro dispositivo"). Importalo solo se l'hai inviato tu dal computer.")
+        }
         .overlay {
             if router.isImporting {
                 BusyOverlay(title: "Importazione del pacchetto")

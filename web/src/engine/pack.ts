@@ -81,18 +81,23 @@ export function decodePackFile(text: string): PackFile {
   const list = Array.isArray(document.stickers) ? document.stickers : []
   if (list.length === 0) throw new StickerError('Il pacchetto non contiene sticker.')
   const text64 = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : null)
+  const shortText = (value: unknown) => (typeof value === 'string' ? value.slice(0, Limits.maxTextLength) : null)
   const stickers: PackFileSticker[] = []
+  // Only what a pack can hold is decoded: a file is data from anywhere.
   for (const item of list) {
-    const entry = item as Record<string, unknown>
+    if (stickers.length >= Limits.maxStickersPerPack) break
+    const entry = (item ?? {}) as Record<string, unknown>
     const image = text64(entry.image)
     if (!image) continue
     const sound = text64(entry.sound)
     stickers.push({
       image: fromBase64(image),
       sound: sound ? fromBase64(sound) : null,
-      emojis: Array.isArray(entry.emojis) ? entry.emojis.filter((value): value is string => typeof value === 'string') : [],
-      accessibilityText: typeof entry.accessibility_text === 'string' ? entry.accessibility_text : null,
-      title: typeof entry.title === 'string' ? entry.title : null,
+      emojis: Array.isArray(entry.emojis)
+        ? entry.emojis.filter((value): value is string => typeof value === 'string' && value.length <= 16).slice(0, Limits.maxEmojis)
+        : [],
+      accessibilityText: shortText(entry.accessibility_text),
+      title: shortText(entry.title),
     })
   }
   if (stickers.length === 0) throw new StickerError('Il pacchetto non contiene sticker.')

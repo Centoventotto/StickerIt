@@ -14,9 +14,13 @@ namespace StickerIt.Desktop;
 internal sealed class PhoneShare : IDisposable
 {
     private const int PreferredPort = 8787;
+    private const int MaxConnections = 16;
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
 
     private readonly object sync = new();
+
+    // A phone needs two or three connections; anything else on the network gets no more than this.
+    private readonly SemaphoreSlim connections = new(MaxConnections, MaxConnections);
     private TcpListener? listener;
     private CancellationTokenSource? stopping;
     private Shared? current;
@@ -93,7 +97,24 @@ internal sealed class PhoneShare : IDisposable
             {
                 return;
             }
-            _ = ServeAsync(client);
+            if (!connections.Wait(0))
+            {
+                client.Dispose();
+                continue;
+            }
+            _ = ServeAndReleaseAsync(client);
+        }
+    }
+
+    private async Task ServeAndReleaseAsync(TcpClient client)
+    {
+        try
+        {
+            await ServeAsync(client);
+        }
+        finally
+        {
+            connections.Release();
         }
     }
 
@@ -103,9 +124,11 @@ internal sealed class PhoneShare : IDisposable
         {
             try
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                // The request must arrive quickly; sending the pack may take longer on a slow Wi-Fi.
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                using var requestTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                 var stream = client.GetStream();
-                var request = await ReadRequestLineAsync(stream, timeout.Token);
+                var request = await ReadRequestLineAsync(stream, requestTimeout.Token);
                 if (request == null) return;
                 var (method, path) = request.Value;
                 if (method != "GET" && method != "HEAD")

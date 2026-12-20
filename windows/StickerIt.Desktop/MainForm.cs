@@ -101,6 +101,11 @@ internal sealed class MainForm : Form
                 OpenExternal(e.Uri);
             }
         };
+        // Frames inside the page may show only the app itself (the page has none; defence in depth).
+        core.FrameNavigationStarting += (_, e) =>
+        {
+            if (!AppServer.IsAppUrl(e.Uri)) e.Cancel = true;
+        };
         core.ContextMenuRequested += (_, e) =>
         {
             // Copy and paste where they make sense; no "Back", "Reload" or "Save as" elsewhere.
