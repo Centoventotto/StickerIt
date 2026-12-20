@@ -6,3 +6,4 @@ android/gradlew text eol=lf
 *.png binary
 *.webp binary
 *.wasm binary
+docs/** linguist-generated=true

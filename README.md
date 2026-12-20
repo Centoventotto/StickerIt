@@ -7,7 +7,7 @@ StickerIt crea sticker animati **con il suono** per WhatsApp partendo da un vide
 | **iPhone** | `ios/` | App nativa in SwiftUI. GitHub Actions compila una IPA non firmata. |
 | **Android** | `android/` | App con l'interfaccia del sito e le parti native (WhatsApp, link di YouTube). GitHub Actions compila l'APK. |
 | **Windows** | `windows/` | Programma con la stessa interfaccia, link scaricati con yt-dlp e invio al telefono con un codice QR. GitHub Actions compila `StickerIt.exe`. |
-| **Sito** | `web/` | Lavora tutto nel browser, senza server. Accetta file, non link. |
+| **Sito** | `web/`, compilato in `docs/` | Lavora tutto nel browser, senza server. Accetta file, non link. GitHub Pages lo pubblica dalla cartella `docs/`. |
 
 ## Cosa fa
 
@@ -93,6 +93,8 @@ Il sito è fatto di file statici e lavora tutto nel browser: i file non vengono 
 2. Pubblica la cartella `StickerIt-Sito` su un hosting statico con HTTPS: per esempio trascinala su [Netlify Drop](https://app.netlify.com/drop), oppure usa GitHub Pages o Cloudflare Pages.
 3. Per provarlo sul computer, apri un terminale nella cartella estratta, esegui `python -m http.server 8080` e apri `http://localhost:8080`. Aprire `index.html` con un doppio clic non funziona: il browser blocca i moduli e i worker letti da file locali.
 
+La stessa build è anche nella cartella `docs/` del repository. Per pubblicarla con GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, ramo `main`, cartella `/docs`. I percorsi sono relativi, quindi il sito funziona in qualsiasi sottocartella di qualsiasi dominio.
+
 I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile. I link di YouTube non si possono scaricare da un sito: servono l'app o il programma per Windows.
 
 ### Controllare i file scaricati
@@ -126,6 +128,7 @@ Conserva una copia del keystore: senza, le versioni future non possono aggiornar
 
 ```
 web/        interfaccia e motore degli sticker (React, TypeScript, Vite): sito, app Android e programma Windows
+docs/       il sito compilato (npm run build:pages in web/), pubblicato con GitHub Pages: non modificarlo a mano
 android/    app Android in Kotlin: WebView con l'interfaccia, ContentProvider per WhatsApp, link con NewPipe Extractor
 windows/    programma Windows (.NET 11, WinForms e WebView2): link con yt-dlp, invio al telefono
 ios/
@@ -151,6 +154,7 @@ cd web
 npm ci
 npm run dev     # anteprima su http://localhost:5173
 npm test        # test del motore
+npm run build:pages   # compila il sito in docs/: dopo ogni modifica a web/, così GitHub Pages pubblica la versione nuova
 ```
 
 **Android** (JDK 17 o successivo e Android SDK):

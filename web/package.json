@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build:pages": "tsc --noEmit -p tsconfig.json && vite build --mode pages --outDir ../docs --emptyOutDir",
     "build:desktop": "tsc --noEmit -p tsconfig.json && vite build --mode desktop --outDir ../windows/StickerIt.Desktop/wwwroot --emptyOutDir",
     "preview": "vite preview",
     "test": "node --test tests/*.test.ts",
