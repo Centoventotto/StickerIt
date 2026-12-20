@@ -7,6 +7,7 @@ import { library, type StoredPack } from '../store/library.ts'
 import { type ThemePreference, updateSettings, useSettings } from '../store/settings.ts'
 import { ConfirmDialog, Dialog, errorMessage, Icon, Progress, Segmented, SwitchRow, useToast } from './controls.tsx'
 import { Format } from './format.ts'
+import { ComponentList, type LegalPlatform, LegalNotesText, LicenseNotice, LinkOpener, PrivacyText } from './legal.tsx'
 import { ShapeGlyph, shapeTitles } from './shapes.tsx'
 
 // MARK: - Pack name
@@ -158,7 +159,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
 // MARK: - Help
 
-export function HelpDialog({ onClose }: { onClose: () => void }) {
+export function HelpDialog({ onClose, onLegal }: { onClose: () => void; onLegal: () => void }) {
   return (
     <Dialog title="Come funziona" onClose={onClose} width={640}>
       <section className="help-section">
@@ -236,7 +237,90 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
           Privacy
         </h3>
         <p>Video, audio e sticker vengono elaborati sul tuo dispositivo. Usa solo contenuti che hai il diritto di condividere.</p>
+        <div className="button-row">
+          <button type="button" className="btn" onClick={onLegal}>
+            <Icon name="scale-balanced" />
+            Privacy, note legali e licenze
+          </button>
+        </div>
       </section>
+    </Dialog>
+  )
+}
+
+// MARK: - Privacy, legal notes and licences
+
+type LegalTab = 'privacy' | 'notes' | 'licenses'
+
+const legalTabs: { value: LegalTab; label: string }[] = [
+  { value: 'privacy', label: 'Privacy' },
+  { value: 'notes', label: 'Note legali' },
+  { value: 'licenses', label: 'Licenze' },
+]
+
+/** The components inside this build: the interface, plus the program around it. */
+const legalPlatforms: LegalPlatform[] = host.kind === 'android' ? ['interface', 'android'] : host.kind === 'windows' ? ['interface', 'windows'] : ['interface']
+
+export function LegalDialog({ onClose }: { onClose: () => void }) {
+  const [tab, setTab] = useState<LegalTab>('privacy')
+  const [version, setVersion] = useState<string | null>(null)
+  const [texts, setTexts] = useState<string | null>(null)
+  const [textsError, setTextsError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (host.kind === 'web') return
+    void host
+      .info()
+      .then((info) => setVersion(info.version))
+      .catch(() => undefined)
+  }, [])
+
+  const showTexts = () => {
+    setTextsError(null)
+    fetch('./licenses.txt')
+      .then((response) => {
+        if (!response.ok) throw new Error(`Testi delle licenze non disponibili (${response.status}).`)
+        return response.text()
+      })
+      .then(setTexts)
+      .catch((error) => setTextsError(errorMessage(error)))
+  }
+
+  return (
+    <Dialog title="Privacy, note legali e licenze" onClose={onClose} width={640}>
+      <Segmented value={tab} options={legalTabs} onChange={setTab} label="Sezione" />
+      <LinkOpener value={host.kind === 'web' ? null : (url) => void host.openExternal(url)}>
+        <div className="legal">
+          {tab === 'privacy' ? <PrivacyText /> : null}
+          {tab === 'notes' ? <LegalNotesText /> : null}
+          {tab === 'licenses' ? (
+            <>
+              <LicenseNotice />
+              {version ? <p className="muted">Versione {version}</p> : null}
+              <ComponentList platforms={legalPlatforms} />
+              <section className="legal-section">
+                <h3>Testi completi delle licenze</h3>
+                {texts === null ? (
+                  <div className="button-row">
+                    <button type="button" className="btn" onClick={showTexts}>
+                      <Icon name="file-lines" regular />
+                      Mostra i testi delle licenze
+                    </button>
+                  </div>
+                ) : (
+                  <pre className="license-texts">{texts}</pre>
+                )}
+                {textsError ? (
+                  <div className="notice notice-error">
+                    <Icon name="circle-exclamation" />
+                    <span>{textsError}</span>
+                  </div>
+                ) : null}
+              </section>
+            </>
+          ) : null}
+        </div>
+      </LinkOpener>
     </Dialog>
   )
 }

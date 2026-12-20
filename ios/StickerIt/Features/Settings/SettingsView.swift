@@ -55,9 +55,14 @@ struct SettingsView: View {
                     Label("Come si usano", systemImage: "questionmark.circle")
                 }
                 NavigationLink {
+                    LegalView()
+                } label: {
+                    Label("Privacy e note legali", systemImage: "hand.raised")
+                }
+                NavigationLink {
                     LicensesView()
                 } label: {
-                    Label("Componenti open source", systemImage: "doc.text")
+                    Label("Licenze", systemImage: "doc.text")
                 }
                 LabeledContent("Versione", value: version)
             }
@@ -168,21 +173,98 @@ struct LicensesView: View {
 
     var body: some View {
         List {
-            ForEach(components, id: \.name) { component in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(component.name)
-                        .font(.headline)
-                    Text(component.license)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text(component.note)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+            Section {
+                Text("Questo programma è software libero: puoi ridistribuirlo e modificarlo secondo i termini della GNU General Public License, versione 3, pubblicata dalla Free Software Foundation.")
+                Text("È distribuito nella speranza che sia utile, ma **senza alcuna garanzia**, neppure la garanzia implicita di commerciabilità o di idoneità per un fine particolare. Per i dettagli leggi la licenza.")
+                Link("GNU General Public License, versione 3", destination: LegalLinks.license)
+                Link("Codice sorgente", destination: LegalLinks.source)
+            } header: {
+                Text("StickerIt © 2026 Centoventotto")
+            }
+            .font(.subheadline)
+
+            Section {
+                ForEach(components, id: \.name) { component in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(component.name)
+                            .font(.headline)
+                        Text(component.license)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(component.note)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
                 }
-                .padding(.vertical, 4)
+            } header: {
+                Text("Componenti open source")
             }
         }
-        .navigationTitle("Componenti open source")
+        .navigationTitle("Licenze")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+enum LegalLinks {
+    static let page = URL(string: "https://centoventotto.dev/fun/stickerit/privacy.html")!
+    static let source = URL(string: "https://github.com/Centoventotto/StickerIt")!
+    static let license = URL(string: "https://github.com/Centoventotto/StickerIt/blob/main/LICENSE")!
+    static let mail = URL(string: "mailto:devs@centoventotto.dev")!
+    static let whatsApp = URL(string: "https://www.whatsapp.com/legal/privacy-policy-eea")!
+    static let garante = URL(string: "https://www.garanteprivacy.it")!
+}
+
+/// Privacy and legal notes for the iPhone app. The full text, the same as the site and the other
+/// apps, is on the privacy page: keep the two in step.
+struct LegalView: View {
+    var body: some View {
+        List {
+            Section {
+                Text("StickerIt non ha account e non usa cookie, statistiche o pubblicità.")
+                Text("Video, audio, foto e sticker vengono elaborati e salvati sull'iPhone: non arrivano mai a noi.")
+            } header: {
+                Text("In breve")
+            }
+
+            Section {
+                Text("**WhatsApp**: quando aggiungi un pacchetto, l'app passa gli sticker a WhatsApp sull'iPhone. Da lì vale l'informativa di WhatsApp.")
+                Link("Informativa di WhatsApp", destination: LegalLinks.whatsApp)
+                Text("**Video da YouTube**: l'app si collega direttamente a YouTube per leggere e scaricare il video, come farebbe un browser. YouTube riceve il tuo indirizzo IP e il link.")
+                Text("**Server di riserva**: se la lettura sull'iPhone non riesce e in Impostazioni è attivo Server di riserva (lo è all'inizio), l'app si collega al servizio gratuito di YouTubeKit, gestito dall'autore della libreria, che riceve il link del video e il tuo indirizzo IP. Puoi disattivarlo in Impostazioni.")
+                Text("**Codici QR del programma per Windows**: il pacchetto passa direttamente dal computer all'iPhone sulla rete locale, senza passare da internet.")
+            } header: {
+                Text("Quando l'app si collega a internet")
+            } footer: {
+                Text("Solo quando usi queste funzioni.")
+            }
+
+            Section {
+                Text("Titolare del trattamento: Centoventotto. Noi non conserviamo dati personali: quello che StickerIt salva resta sull'iPhone finché non lo cancelli o elimini l'app.")
+                Text("Puoi chiedere di accedere ai tuoi dati, correggerli o cancellarli, limitarne il trattamento od opporti (articoli da 15 a 21 del GDPR), e puoi proporre reclamo al Garante per la protezione dei dati personali.")
+                Link("devs@centoventotto.dev", destination: LegalLinks.mail)
+                Link("Garante per la protezione dei dati personali", destination: LegalLinks.garante)
+            } header: {
+                Text("Titolare e diritti")
+            }
+
+            Section {
+                Text("StickerIt è un progetto gratuito e open source di Centoventotto, senza scopo di lucro: non vende nulla e non mostra pubblicità.")
+                Text("Non è affiliato a WhatsApp LLC, Meta Platforms, Google LLC o YouTube, né da loro sponsorizzato o approvato. WhatsApp è un marchio di WhatsApp LLC e YouTube è un marchio di Google LLC.")
+                Text("Video, audio e immagini li scegli tu, e sei tu a rispondere di come li usi. Usa solo contenuti che hai creato tu o che hai il diritto di usare e condividere, rispetta le condizioni dei siti da cui provengono e i diritti delle persone che compaiono.")
+                Text("StickerIt è fornito così com'è, senza garanzie di alcun tipo, nei limiti consentiti dalla legge.")
+            } header: {
+                Text("Note legali")
+            }
+
+            Section {
+                Link("Informativa completa", destination: LegalLinks.page)
+            } footer: {
+                Text("Ultimo aggiornamento: 20 dicembre 2026.")
+            }
+        }
+        .font(.subheadline)
+        .navigationTitle("Privacy e note legali")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

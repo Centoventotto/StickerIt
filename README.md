@@ -204,10 +204,16 @@ Per i test del motore: `cd ios/StickerKit && swift test`.
 
 [SECURITY.md](SECURITY.md) spiega cosa fanno le app (connessioni, programmi eseguiti, permessi), cosa ha controllato la revisione del codice e come segnalare un problema.
 
+## Privacy, note legali e licenze
+
+StickerIt non ha account e non usa cookie, statistiche o pubblicità: video, audio e sticker restano sul dispositivo. L'informativa completa, con le note legali e le licenze, è su [centoventotto.dev/fun/stickerit/privacy.html](https://centoventotto.dev/fun/stickerit/privacy.html) e dentro l'app, in **Privacy e licenze** (su iPhone in **Impostazioni**). Il testo sta in `web/src/ui/legal.tsx` e va aggiornato quando una funzione comincia a mandare dati da qualche parte.
+
+La build dell'interfaccia genera `licenses.txt` con la licenza di StickerIt e i testi completi delle licenze dei pacchetti che finiscono nella build.
+
 ## Componenti open source
 
 - **iPhone**: [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD 3-Clause) tramite [SDWebImage/libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode), [Opus](https://opus-codec.org) (BSD 3-Clause) tramite [alta/swift-opus](https://github.com/alta/swift-opus), [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT).
-- **Interfaccia** (sito, Android, Windows): [React](https://react.dev) (MIT), [Mediabunny](https://mediabunny.dev) (MPL-2.0), [jSquash WebP](https://github.com/jamsinclair/jSquash) (Apache-2.0, con libwebp), [@evan/opus](https://github.com/evanwashere/opus) (MIT, con libopus), [fflate](https://github.com/101arrowz/fflate) (MIT), [idb-keyval](https://github.com/jakearchibald/idb-keyval) (Apache-2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [Font Awesome Free](https://fontawesome.com) (icone CC BY 4.0, font OFL 1.1, codice MIT), [Inter](https://rsms.me/inter/) (OFL 1.1).
+- **Interfaccia** (sito, Android, Windows): [React](https://react.dev) (MIT), [Mediabunny](https://mediabunny.dev) (MPL-2.0), [jSquash WebP](https://github.com/jamsinclair/jSquash) (Apache-2.0, con libwebp), [@evan/opus](https://github.com/evanwashere/opus) (MIT, con libopus), [fflate](https://github.com/101arrowz/fflate) (MIT), [idb-keyval](https://github.com/jakearchibald/idb-keyval) (Apache-2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [wasm-feature-detect](https://github.com/GoogleChromeLabs/wasm-feature-detect) (Apache-2.0), [Font Awesome Free](https://fontawesome.com) (icone CC BY 4.0, font OFL 1.1, codice MIT), [Inter](https://rsms.me/inter/) (OFL 1.1).
 - **Android**: [AndroidX](https://developer.android.com/jetpack/androidx) (Apache-2.0), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0). Per via di NewPipe Extractor, chi distribuisce l'APK ad altri deve rendere disponibile il codice sorgente dell'app sotto GPL-3.0.
 - **Windows**: [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (BSD 3-Clause); scaricati al primo uso dei link: [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) e [Deno](https://github.com/denoland/deno) (MIT).
 

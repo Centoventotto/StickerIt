@@ -11,7 +11,7 @@ import { library, type StoredPack } from './store/library.ts'
 import { getSettings, updateSettings } from './store/settings.ts'
 import { useStickerURL } from './ui/common.tsx'
 import { ConfirmDialog, errorMessage, hasOpenLayer, Icon, pressEscape, useToast } from './ui/controls.tsx'
-import { HelpDialog, PackDialog, PhoneDialog, SettingsDialog, TaskDialog } from './ui/dialogs.tsx'
+import { HelpDialog, LegalDialog, PackDialog, PhoneDialog, SettingsDialog, TaskDialog } from './ui/dialogs.tsx'
 import { Editor } from './ui/editor/Editor.tsx'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 import { Format } from './ui/format.ts'
@@ -25,6 +25,7 @@ type Modal =
   | { kind: 'delete-pack'; pack: StoredPack }
   | { kind: 'settings' }
   | { kind: 'help' }
+  | { kind: 'legal' }
   | { kind: 'phone'; pack: StoredPack }
   | null
 
@@ -250,6 +251,10 @@ export function App() {
           <Icon name="circle-question" regular />
           Come funziona
         </button>
+        <button type="button" className="btn btn-ghost" onClick={() => setModal({ kind: 'legal' })}>
+          <Icon name="scale-balanced" />
+          Privacy e licenze
+        </button>
       </div>
     </aside>
   )
@@ -389,7 +394,8 @@ export function App() {
         />
       ) : null}
       {modal?.kind === 'settings' ? <SettingsDialog onClose={() => setModal(null)} /> : null}
-      {modal?.kind === 'help' ? <HelpDialog onClose={() => setModal(null)} /> : null}
+      {modal?.kind === 'help' ? <HelpDialog onClose={() => setModal(null)} onLegal={() => setModal({ kind: 'legal' })} /> : null}
+      {modal?.kind === 'legal' ? <LegalDialog onClose={() => setModal(null)} /> : null}
       {modal?.kind === 'phone' ? <PhoneDialog pack={modal.pack} onClose={() => setModal(null)} /> : null}
 
       {editor ? (

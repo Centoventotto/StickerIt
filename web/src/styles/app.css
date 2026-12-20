@@ -1942,6 +1942,104 @@ input[type='range']:disabled {
   padding-left: 18px;
 }
 
+/* Privacy, legal notes and licences (dialog and privacy.html). */
+.legal {
+  display: grid;
+  gap: 18px;
+}
+
+.legal-section {
+  display: grid;
+  gap: 8px;
+}
+
+.legal-section h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.legal-section p,
+.legal-section li {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.legal-section ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.legal-section b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legal a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.legal .legal-components {
+  gap: 4px;
+}
+
+.license-texts {
+  max-height: 360px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font: 11.5px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.legal-page {
+  overflow: auto;
+}
+
+.legal-page main {
+  display: grid;
+  gap: 28px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) 20px max(48px, env(safe-area-inset-bottom));
+}
+
+.legal-page h1 {
+  font: 700 28px/1.2 var(--font-display);
+}
+
+.legal-page h2 {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font: 600 19px/1.3 var(--font-display);
+}
+
+.legal-page .legal-section h3 {
+  font-size: 15px;
+}
+
+.legal-page .legal-section p,
+.legal-page .legal-section li {
+  font-size: 14.5px;
+}
+
+.legal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
 .rules-table {
   width: 100%;
   border-collapse: collapse;
