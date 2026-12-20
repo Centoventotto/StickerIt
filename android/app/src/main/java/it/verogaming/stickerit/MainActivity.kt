@@ -297,8 +297,8 @@ class MainActivity : ComponentActivity() {
             "(function(){try{return !!(window.__stickerItHost&&window.__stickerItHost.back())}catch(e){return false}})()"
 
         /**
-         * MIME types for the `accept` attribute (".mov", "video/*"...). Empty means "any file":
-         * an extension Android does not know (".stickerit") cannot be filtered on.
+         * MIME types for the `accept` attribute (extensions like ".mov" and types like "video/mp4").
+         * Empty means "any file": an extension Android does not know (".stickerit") cannot be filtered on.
          */
         fun acceptedMimeTypes(accept: Array<String>?): List<String> {
             val entries = accept.orEmpty()
