@@ -1,6 +1,35 @@
 # Sicurezza
 
-## Revisione del 20/12/2026
+## Seconda revisione del 20/12/2026 (versione 1.0.4)
+
+Fatta con Claude dopo aver tolto il download dai link, che era la parte più esposta: StickerIt ora lavora solo sui file scelti da chi lo usa. Oltre alla lettura del codice questa volta ci sono state prove dal vivo.
+
+### Prove fatte
+
+- **Pacchetti `.stickerit` costruiti apposta**, importati nel sito in un browser vero: HTML e script in nome, autore, titoli, emoji e testi alternativi; chiavi `__proto__` e `constructor`; immagini che non sono WebP (SVG con script, HTML, intestazioni WebP false); suoni falsi; base64 non valido; 40 sticker; JSON annidato 200.000 volte; file da 65 MB; tipi sbagliati in ogni campo. Nessuno script è stato eseguito, nessun prototipo è stato modificato, i limiti hanno tenuto (30 sticker, 64 MB) e i file non validi sono stati scartati.
+- **CSP**: uno script inserito nella pagina e le richieste verso altri siti vengono bloccati; il sito crea gli sticker anche con la CSP attiva.
+- **Worker di centoventotto.dev**: percorsi con `../`, `%2e%2e`, `%2f`, `%5c`, doppie barre, `.git/config`, metodi diversi da GET e HEAD. Nessuna richiesta esce dalla cartella di StickerIt.
+- **Intestazioni** di centoventotto.dev/fun/stickerit: CSP, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy` e `Permissions-Policy` presenti.
+- **Indirizzi della rete locale** accettati dalle app per i codici QR: 18 casi, compresi indirizzi con zeri iniziali, segni, nomi che contengono un IP e cifre non latine.
+- **Codice nativo**: provider letto da WhatsApp, comandi che la pagina manda alle app, salvataggio e condivisione, istanza unica e server di "Invia al telefono" del programma per Windows, flussi di GitHub Actions.
+- `npm audit` e `dotnet list package --vulnerable --include-transitive`: nessuna vulnerabilità nota.
+
+### Problemi trovati e corretti
+
+| Gravità | Dove | Problema | Correzione |
+| --- | --- | --- | --- |
+| Bassa | Android, iPhone | Il controllo della rete locale accettava indirizzi con zeri iniziali: `010.8.8.8` passava come 10.x, ma il sistema lo può leggere in ottale come 8.8.8.8, un indirizzo pubblico. Su Android l'indirizzo veniva controllato con `android.net.Uri` e scaricato con OkHttp, due lettori che sui telefoni senza gli aggiornamenti di sicurezza del 2018 possono leggere un host diverso. Serviva comunque la conferma della persona, e il pacchetto scaricato viene controllato come ogni altro. | Solo numeri decimali senza zeri iniziali. Su Android l'indirizzo viene letto una volta sola, da OkHttp, e quello controllato è quello scaricato. |
+| Bassa | iPhone | Il pacchetto dal codice QR seguiva i reindirizzamenti, a differenza di Android. | Reindirizzamenti rifiutati anche su iPhone. |
+| Bassa | Sito su GitHub Pages e sito dello zip | GitHub Pages non permette di inviare intestazioni: la copia su github.io non aveva CSP e poteva essere mostrata dentro un altro sito, che poteva coprirla e far cliccare con l'inganno (clickjacking). | La CSP è scritta anche nelle pagine (`<meta>`); dentro la cornice di un altro sito la pagina mostra solo un pulsante per aprirsi in una scheda. |
+| Bassa | Sito e app che lo usano | Un solo sticker, o l'icona del pacchetto, con il base64 rovinato bloccava tutto il pacchetto con un messaggio tecnico in inglese. | Si scarta solo quello sticker; test automatico in `web/tests/pack.test.ts`. |
+
+### Rischi rimasti
+
+- **Rete locale.** "Invia al telefono" usa HTTP sulla rete Wi-Fi: chi è sulla stessa rete può vedere il codice nel QR e scaricare il pacchetto, o provare a sostituirlo. Il codice cambia a ogni invio e scade dopo 30 minuti, il telefono chiede conferma e controlla ogni sticker. Su reti pubbliche è meglio spostare i pacchetti come file.
+- **Provider di WhatsApp su Android.** È protetto dal permesso `com.whatsapp.sticker.READ`, come nell'esempio ufficiale di WhatsApp. Se WhatsApp non è installato, un'altra app potrebbe dichiarare quel permesso e leggere gli sticker; non contengono altro.
+- **Versioni vecchie.** Le release fino alla 1.0.3 contengono ancora il download dai link; la 1.0.4 non lo ha più.
+
+## Prima revisione del 20/12/2026 (fino alla versione 1.0.3)
 
 Revisione manuale del codice di tutte le versioni (iPhone, Android, Windows, sito) e dei flussi di GitHub Actions, fatta con Claude, l'assistente AI di Anthropic, su richiesta del proprietario del repository. Si è concentrata sui punti in cui StickerIt riceve dati dall'esterno o esegue programmi.
 
@@ -67,7 +96,7 @@ Il sito viene scaricato da GitHub Pages (e da Cloudflare per centoventotto.dev) 
 
 ## Limiti di questa revisione
 
-- È una revisione del codice, non un test di penetrazione.
+- Le prove dal vivo della seconda revisione riguardano il sito, il Worker e la logica dei controlli: non è un test di penetrazione completo delle app su telefono.
 - Le app per Android e iPhone sono state provate in simulazione e in compilazione, non su un telefono vero con WhatsApp. Il programma per Windows e il sito sono stati provati sul PC.
 - Per distribuire StickerIt a molte persone conviene una verifica indipendente e la firma dei file con un certificato di sviluppatore.
 

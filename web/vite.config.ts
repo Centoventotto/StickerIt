@@ -4,6 +4,33 @@ import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
+// The CSP that centoventotto.dev sends as a header, also written in the pages as <meta> for the copies
+// served without it: GitHub Pages and the site from the zip. Not in the Android and Windows builds,
+// where an older WebView without 'wasm-unsafe-eval' would refuse the WebAssembly encoders.
+// frame-ancestors is ignored in <meta>: src/main.tsx refuses to run inside another site's frame.
+const webContentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const contentSecurityPolicy = (): Plugin => ({
+  name: 'stickerit-csp',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: webContentSecurityPolicy }, injectTo: 'head-prepend' },
+  ],
+})
+
 // GitHub Pages runs the docs/ folder through Jekyll, which skips files whose name starts with
 // "_" (Rollup can make chunks like that): an empty .nojekyll serves the folder as it is.
 const noJekyll = (): Plugin => ({
@@ -98,7 +125,12 @@ const thirdPartyLicenses = (): Plugin => ({
 // (src/platform/host.ts). `--mode android`, `--mode desktop` and `--mode pages` only change
 // where it goes. Paths are relative (base './'), so the site works in any folder of any domain.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), thirdPartyLicenses(), ...(mode === 'pages' ? [noJekyll()] : [])],
+  plugins: [
+    react(),
+    thirdPartyLicenses(),
+    ...(mode === 'android' || mode === 'desktop' ? [] : [contentSecurityPolicy()]),
+    ...(mode === 'pages' ? [noJekyll()] : []),
+  ],
   base: './',
   worker: {
     format: 'es',

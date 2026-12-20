@@ -33,6 +33,24 @@ test('a pack file never yields more than a pack can hold', () => {
   assert.deepEqual([...pack.stickers[0].image], [...Buffer.from('RIFF')])
 })
 
+test('broken base64 skips that sticker instead of failing the whole pack', () => {
+  const text = JSON.stringify({
+    format: packFormatName,
+    version: packFormatVersion,
+    name: 'n',
+    tray: 'javascript:alert(1)',
+    stickers: [{ image: '!!! not base64' }, { image: 'UklGRg==', sound: '%%%' }, { image: 'UklGRg==' }],
+  })
+  const pack = decodePackFile(text)
+  assert.equal(pack.stickers.length, 1)
+  assert.equal(pack.stickers[0].sound, null)
+  assert.equal(pack.tray, null)
+  assert.throws(
+    () => decodePackFile(JSON.stringify({ format: packFormatName, version: packFormatVersion, stickers: [{ image: '!!!' }] })),
+    /non contiene sticker/,
+  )
+})
+
 test('files that are not packs are refused', () => {
   assert.throws(() => decodePackFile('not json'), /non è un pacchetto/)
   assert.throws(() => decodePackFile(JSON.stringify({ format: 'other', version: 1, stickers: [] })), /non è un pacchetto/)

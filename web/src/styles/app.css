@@ -1385,6 +1385,12 @@ input[type='range']:disabled {
   font-size: 12px;
 }
 
+.framed {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+}
+
 /* MARK: - Editor */
 
 .editor {

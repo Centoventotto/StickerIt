@@ -17,6 +17,8 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -371,9 +373,10 @@ class AppHost(private val activity: MainActivity) {
      * accepted, and nothing is downloaded until the person confirms.
      */
     private fun importRemotePack(link: Uri) {
-        val parsed = link.getQueryParameter("url")?.let { Uri.parse(it) }
+        // Parsed once, by OkHttp: the address that is checked is the one that gets downloaded.
+        val parsed = link.getQueryParameter("url")?.trim()?.toHttpUrlOrNull()
         val host = parsed?.host
-        if (parsed == null || (parsed.scheme != "http" && parsed.scheme != "https") || host == null || !isLocalNetworkHost(host)) {
+        if (parsed == null || host == null || !isLocalNetworkHost(host)) {
             toast(R.string.pack_link_invalid)
             return
         }
@@ -385,15 +388,15 @@ class AppHost(private val activity: MainActivity) {
             .show()
     }
 
-    private fun downloadRemotePack(url: Uri) {
+    private fun downloadRemotePack(url: HttpUrl) {
         toast(R.string.pack_downloading)
         executor.execute {
             try {
-                val request = Request.Builder().url(url.toString()).header("User-Agent", "StickerIt Android").build()
+                val request = Request.Builder().url(url).header("User-Agent", "StickerIt Android").build()
                 // No redirects: the pack has to come from the computer that was confirmed.
                 packClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    var fileName = safeFileName(Uri.decode(url.lastPathSegment.orEmpty()), "Pacchetto")
+                    var fileName = safeFileName(url.pathSegments.lastOrNull().orEmpty(), "Pacchetto")
                     if (!fileName.endsWith(".$PACK_EXTENSION")) fileName += ".$PACK_EXTENSION"
                     val (token, file) = files.create(fileName)
                     try {
@@ -531,8 +534,15 @@ class AppHost(private val activity: MainActivity) {
         /** Private IPv4 addresses and .local names: where the Windows program serves packs. */
         fun isLocalNetworkHost(host: String): Boolean {
             if (host.endsWith(".local", ignoreCase = true)) return true
-            val octets = host.split('.').map { it.toIntOrNull() ?: return false }
-            if (octets.size != 4 || octets.any { it !in 0..255 }) return false
+            val parts = host.split('.')
+            if (parts.size != 4) return false
+            // Plain decimal only: "010.8.8.8" would pass as 10.x but the system reads it as octal 8.8.8.8.
+            val octets = parts.map { part ->
+                val plain = part.length in 1..3 && part.all { it in '0'..'9' } && (part.length == 1 || part[0] != '0')
+                if (!plain) return false
+                part.toInt()
+            }
+            if (octets.any { it > 255 }) return false
             return octets[0] == 10 || (octets[0] == 172 && octets[1] in 16..31) || (octets[0] == 192 && octets[1] == 168)
         }
     }

@@ -16,13 +16,31 @@ import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
 
 applyTheme()
 
+// GitHub Pages cannot forbid framing (frame-ancestors only works as a header): inside another site's
+// frame the page could be covered and clicked by trickery, so it only offers to open itself.
+const framed = (() => {
+  try {
+    return window.top !== window.self
+  } catch {
+    return true
+  }
+})()
+
 // The caption font must be ready before the first sticker is drawn.
 void document.fonts?.load(`${captionFontWeight} 48px ${captionFontFamily}`, 'Aa').catch(() => undefined)
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
-  </ErrorBoundary>,
+  framed ? (
+    <main className="framed">
+      <a className="btn btn-primary btn-large" href={location.href} target="_top" rel="noopener">
+        Apri StickerIt
+      </a>
+    </main>
+  ) : (
+    <ErrorBoundary>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ErrorBoundary>
+  ),
 )

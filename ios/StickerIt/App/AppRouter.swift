@@ -104,8 +104,15 @@ final class AppRouter {
         if host.lowercased().hasSuffix(".local") { return true }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 4 else { return false }
-        let octets = parts.compactMap { Int($0) }
-        guard octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) else { return false }
+        // Plain decimal only: "010.8.8.8" would pass as 10.x but the system reads it as octal 8.8.8.8.
+        var octets: [Int] = []
+        for part in parts {
+            guard (1...3).contains(part.count),
+                  part.allSatisfy({ ("0"..."9").contains($0) }),
+                  part.count == 1 || part.first != "0",
+                  let value = Int(part), value <= 255 else { return false }
+            octets.append(value)
+        }
         return octets[0] == 10 || (octets[0] == 172 && (16...31).contains(octets[1])) || (octets[0] == 192 && octets[1] == 168)
     }
 

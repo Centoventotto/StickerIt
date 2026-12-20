@@ -42,6 +42,16 @@ export function fromBase64(text: string): Uint8Array {
   return bytes
 }
 
+/** Base64 read from a pack file: null when it is not valid, so one broken entry does not stop the import. */
+function packBase64(text: string | null): Uint8Array | null {
+  if (!text) return null
+  try {
+    return fromBase64(text)
+  } catch {
+    return null
+  }
+}
+
 /** Same key order as the iPhone app (sorted keys). */
 export function encodePackFile(pack: PackFile): Blob {
   const stickers = pack.stickers.map((sticker) => {
@@ -87,12 +97,15 @@ export function decodePackFile(text: string): PackFile {
   for (const item of list) {
     if (stickers.length >= Limits.maxStickersPerPack) break
     const entry = (item ?? {}) as Record<string, unknown>
-    const image = text64(entry.image)
+    const image = packBase64(text64(entry.image))
     if (!image) continue
-    const sound = text64(entry.sound)
+    const soundText = text64(entry.sound)
+    const sound = packBase64(soundText)
+    // A sound that cannot be read would leave a silent sticker: the sticker is skipped instead.
+    if (soundText && !sound) continue
     stickers.push({
-      image: fromBase64(image),
-      sound: sound ? fromBase64(sound) : null,
+      image,
+      sound,
       emojis: Array.isArray(entry.emojis)
         ? entry.emojis.filter((value): value is string => typeof value === 'string' && value.length <= 16).slice(0, Limits.maxEmojis)
         : [],
@@ -101,11 +114,10 @@ export function decodePackFile(text: string): PackFile {
     })
   }
   if (stickers.length === 0) throw new StickerError('Il pacchetto non contiene sticker.')
-  const tray = text64(document.tray)
   return {
     name: typeof document.name === 'string' && document.name.trim() ? document.name.trim().slice(0, Limits.maxTextLength) : 'Pacchetto importato',
     publisher: typeof document.publisher === 'string' ? document.publisher.slice(0, Limits.maxTextLength) : '',
-    tray: tray ? fromBase64(tray) : null,
+    tray: packBase64(text64(document.tray)),
     stickers,
   }
 }
