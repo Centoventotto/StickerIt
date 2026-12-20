@@ -359,8 +359,9 @@ export const host = {
     else window.open(url, '_blank', 'noopener')
   },
 
-  /** Keeps the system bars in step with the page's theme (colours as CSS hex). */
+  /** Keeps the system bars (Android) or the title bar (Windows) in step with the page's theme (colours as CSS hex). */
   setTheme(dark: boolean, top: string, bottom: string) {
     if (hostKind === 'android') void androidCall('app.theme', { dark, top, bottom }).catch(() => undefined)
+    else if (hostKind === 'windows') void api('theme', jsonBody({ dark, top, bottom })).catch(() => undefined)
   },
 }

@@ -164,7 +164,7 @@ class Uploads(private val root: File) {
         val upload = pending.remove(token) ?: return null
         synchronized(upload) {
             if (upload.complete) return upload
-            runCatching { upload.stream?.close() }
+            closeQuietly(upload)
         }
         upload.file.delete()
         return null
@@ -172,8 +172,16 @@ class Uploads(private val root: File) {
 
     private fun discard(token: String) {
         val upload = pending.remove(token) ?: return
-        synchronized(upload) { runCatching { upload.stream?.close() } }
+        synchronized(upload) { closeQuietly(upload) }
         upload.file.delete()
+    }
+
+    private fun closeQuietly(upload: Upload) {
+        try {
+            upload.stream?.close()
+        } catch (ignored: Exception) {
+            // The file is deleted next anyway.
+        }
     }
 }
 

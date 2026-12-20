@@ -295,7 +295,8 @@ export function PhoneDialog({ pack, onClose }: { pack: StoredPack; onClose: () =
       )}
       {share ? (
         <p className="faint" style={{ fontSize: 12.5 }}>
-          Il pacchetto resta disponibile finché questa finestra è aperta. Indirizzo del file: <span className="code">{share.downloadURL}</span>
+          Il pacchetto resta disponibile finché questa finestra è aperta. Se Windows chiede il permesso di usare la rete, consenti l'accesso alle reti
+          private. Indirizzo del file: <span className="code">{share.downloadURL}</span>
         </p>
       ) : null}
     </Dialog>

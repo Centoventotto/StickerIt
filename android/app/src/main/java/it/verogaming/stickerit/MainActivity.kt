@@ -77,11 +77,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // The page paints behind the bars itself: no grey scrim on the button bar.
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
-        }
+        disableBarScrims()
         WebView.setWebContentsDebuggingEnabled((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0)
 
         host = AppHost(this)
@@ -152,6 +148,15 @@ class MainActivity : ComponentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    /** The page paints behind the bars itself: no grey scrim on the button bar. */
+    @Suppress("DEPRECATION")
+    private fun disableBarScrims() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+    }
+
     private fun createWebView() {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/api/files/", host.files.pathHandler)
