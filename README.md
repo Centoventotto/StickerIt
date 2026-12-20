@@ -95,6 +95,12 @@ Il sito è fatto di file statici e lavora tutto nel browser: i file non vengono 
 
 La stessa build è anche nella cartella `docs/` del repository. Per pubblicarla con GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, ramo `main`, cartella `/docs`. I percorsi sono relativi, quindi il sito funziona in qualsiasi sottocartella di qualsiasi dominio.
 
+Il sito è online su **[centoventotto.dev/fun/stickerit](https://centoventotto.dev/fun/stickerit/)** e su [centoventotto.github.io/StickerIt](https://centoventotto.github.io/StickerIt/):
+
+- GitHub Pages pubblica `docs/` su `centoventotto.github.io/StickerIt/`.
+- Il Worker di Cloudflare `stickerit-proxy` ([`cloudflare/stickerit-proxy.js`](cloudflare/stickerit-proxy.js)), sulla rotta `centoventotto.dev/fun/stickerit*`, legge le pagine da GitHub Pages a ogni richiesta. Un push di `docs/` aggiorna quindi anche centoventotto.dev; il Worker va ricaricato solo se cambia il suo file.
+- Le intestazioni di sicurezza di centoventotto.dev vengono da una regola di trasformazione della zona su Cloudflare. Per `/fun/stickerit` una seconda regola sostituisce la Content-Security-Policy con una che consente WebAssembly (`'wasm-unsafe-eval'`), le anteprime `blob:` e i font del sito, senza script inline.
+
 I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile. I link di YouTube non si possono scaricare da un sito: servono l'app o il programma per Windows.
 
 ### Controllare i file scaricati
@@ -129,6 +135,7 @@ Conserva una copia del keystore: senza, le versioni future non possono aggiornar
 ```
 web/        interfaccia e motore degli sticker (React, TypeScript, Vite): sito, app Android e programma Windows
 docs/       il sito compilato (npm run build:pages in web/), pubblicato con GitHub Pages: non modificarlo a mano
+cloudflare/ Worker che serve il sito di GitHub Pages su centoventotto.dev/fun/stickerit
 android/    app Android in Kotlin: WebView con l'interfaccia, ContentProvider per WhatsApp, link con NewPipe Extractor
 windows/    programma Windows (.NET 11, WinForms e WebView2): link con yt-dlp, invio al telefono
 ios/
