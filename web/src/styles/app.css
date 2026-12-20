@@ -1143,12 +1143,19 @@ input[type='range']:disabled {
 /* MARK: - Dialogs */
 
 .overlay {
+  --overlay-gap: 24px;
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
+  /* One cell exactly as large as the screen. With the default auto track the cell grows with the
+     dialog's content (the footer buttons on one line) and pushes the dialog past the edges of a
+     phone, footer included. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  padding: 24px;
+  padding: max(var(--overlay-gap), env(safe-area-inset-top)) max(var(--overlay-gap), env(safe-area-inset-right))
+    max(var(--overlay-gap), env(safe-area-inset-bottom)) max(var(--overlay-gap), env(safe-area-inset-left));
   background: var(--bg-overlay);
   animation: fade-in 140ms var(--ease);
 }
@@ -1187,6 +1194,7 @@ input[type='range']:disabled {
 
 .dialog-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -2087,7 +2095,33 @@ input[type='range']:disabled {
   }
 
   .overlay {
-    padding: 12px;
+    --overlay-gap: 12px;
+  }
+
+  .dialog-body {
+    padding: 4px 16px 16px;
+  }
+
+  /* Footer buttons share the width and wrap: the main action, last, gets a full row. */
+  .dialog-foot {
+    padding: 12px 16px;
+  }
+
+  .dialog-foot .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .dialog-foot .spacer {
+    display: none;
+  }
+
+  .emoji-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .emoji-grid button {
+    font-size: 22px;
   }
 }
 
