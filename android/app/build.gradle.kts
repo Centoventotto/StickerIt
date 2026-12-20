@@ -75,7 +75,7 @@ dependencies {
 }
 
 // The interface comes from the web app: `npm run build:android` in web/ puts it in assets/www.
-val checkWebApp by tasks.registering {
+val checkWebApp = tasks.register("checkWebApp") {
     val index = layout.projectDirectory.file("src/main/assets/www/index.html")
     doLast {
         if (!index.asFile.isFile) {
