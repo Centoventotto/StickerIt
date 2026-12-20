@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StickerIt</string>
+    <string name="share_title">Condividi</string>
+    <string name="add_to_whatsapp">Aggiungi a WhatsApp</string>
+    <string name="open_failed">Non riesco ad aprire il file.</string>
+    <string name="link_unavailable">Nessuna app può aprire questo link.</string>
+    <string name="pack_downloading">Scarico il pacchetto…</string>
+    <string name="pack_download_failed">Non riesco a scaricare il pacchetto: controlla di essere sulla stessa rete Wi-Fi del computer.</string>
+</resources>

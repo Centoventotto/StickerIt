@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sticker with a sound wave, as in the iPhone icon (64-unit drawing, centred in 108 dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:translateX="15.6"
+        android:translateY="15.6">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M15,19a4,4 0,0 1,4 -4h26a4,4 0,0 1,4 4v15L34,49H19a4,4 0,0 1,-4 -4Z" />
+        <path
+            android:fillColor="@color/brand_soft"
+            android:pathData="M49,34L34,49V38a4,4 0,0 1,4 -4Z" />
+        <path
+            android:fillColor="@color/brand"
+            android:pathData="M20.4,28.6a1.6,1.6 0,0 1,3.2 0v2.8a1.6,1.6 0,0 1,-3.2 0Z M25.4,24.6a1.6,1.6 0,0 1,3.2 0v10.8a1.6,1.6 0,0 1,-3.2 0Z M30.4,22.6a1.6,1.6 0,0 1,3.2 0v14.8a1.6,1.6 0,0 1,-3.2 0Z M35.4,26.6a1.6,1.6 0,0 1,3.2 0v6.8a1.6,1.6 0,0 1,-3.2 0Z M40.4,29.1a1.6,1.6 0,0 1,3.2 0v1.8a1.6,1.6 0,0 1,-3.2 0Z" />
+    </group>
+</vector>
