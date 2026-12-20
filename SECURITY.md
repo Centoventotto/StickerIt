@@ -78,4 +78,4 @@ Non è un audit indipendente né una garanzia di assenza di difetti: una revisio
 
 ## Segnalare un problema
 
-Se trovi un problema di sicurezza scrivi al proprietario del repository (Centoventotto) senza pubblicarne i dettagli in una issue aperta, così può correggerlo prima.
+Se trovi un problema di sicurezza segnalalo in privato dalla scheda **Security → Report a vulnerability** del repository ([apri una segnalazione](https://github.com/Centoventotto/StickerIt/security/advisories/new)), senza pubblicarne i dettagli in una issue aperta, così può essere corretto prima. La segnalazione la vede solo il proprietario del repository (Centoventotto).
