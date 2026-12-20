@@ -1,14 +1,15 @@
-import { useCallback, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
 import { Limits } from '../engine/limits.ts'
 import { safeFileName } from '../engine/pack.ts'
 import { opusCodec } from '../engine/tools.ts'
 import { exportStickerVideo } from '../engine/video-export.ts'
-import { isDesktop } from '../platform/desktop.ts'
-import { saveBlob } from '../platform/files.ts'
+import { deliverFile } from '../platform/files.ts'
+import { host, onResume, type WhatsAppState } from '../platform/host.ts'
 import { library, packIsReady, packSoundCount, type StoredPack, type StoredSticker } from '../store/library.ts'
 import { EmojiPicker, useStickerURL } from './common.tsx'
 import { ConfirmDialog, Dialog, errorMessage, Icon, MenuButton, useToast } from './controls.tsx'
+import { TaskDialog } from './dialogs.tsx'
 import { Format } from './format.ts'
 import { useStickerPlayer } from './ResultDialog.tsx'
 
@@ -24,9 +25,16 @@ export interface PackActions {
 
 function StickerTile({ sticker, isTray, onOpen }: { sticker: StoredSticker; isTray: boolean; onOpen: () => void }) {
   const url = useStickerURL(sticker.id, 'image')
+  const title = sticker.title ?? 'Sticker'
   return (
-    <button type="button" className="sticker-tile checker" onClick={onOpen} title={sticker.title ?? 'Sticker'}>
-      {url ? <img src={url} alt={sticker.title ?? 'Sticker'} loading="lazy" draggable={false} /> : null}
+    <button
+      type="button"
+      className="sticker-tile checker"
+      onClick={onOpen}
+      title={title}
+      aria-label={`${title}, ${Format.seconds(sticker.durationMs / 1000)}${sticker.soundBytes > 0 ? ', con suono' : ''}`}
+    >
+      {url ? <img src={url} alt="" loading="lazy" draggable={false} /> : null}
       {isTray ? (
         <span className="tile-chip tile-tray" title="Icona del pacchetto">
           <Icon name="star" />
@@ -44,6 +52,109 @@ function StickerTile({ sticker, isTray, onOpen }: { sticker: StoredSticker; isTr
   )
 }
 
+function SendCard({
+  icon,
+  title,
+  text,
+  onClick,
+  disabled,
+  variant,
+}: {
+  icon: ReactNode
+  title: string
+  text: string
+  onClick?: () => void
+  disabled?: boolean
+  variant?: 'primary' | 'done'
+}) {
+  return (
+    <button type="button" className={`send-card${variant ? ` ${variant}` : ''}`} onClick={onClick} disabled={disabled}>
+      <span className="send-icon">{icon}</span>
+      <strong>{title}</strong>
+      <span>{text}</span>
+    </button>
+  )
+}
+
+/** Whether the pack is in WhatsApp, from the Android app; refreshed when the app comes back. */
+function useWhatsAppState(packId: string) {
+  const [state, setState] = useState<WhatsAppState | null>(null)
+  const refresh = useCallback(() => {
+    if (!host.canAddToWhatsApp) return
+    host
+      .whatsAppState(packId)
+      .then(setState)
+      .catch(() => setState(null))
+  }, [packId])
+  useEffect(() => {
+    refresh()
+    return onResume(refresh)
+  }, [refresh])
+  return { state, refresh }
+}
+
+function WhatsAppCard({ pack }: { pack: StoredPack }) {
+  const toast = useToast()
+  const { state, refresh } = useWhatsAppState(pack.id)
+  const [progress, setProgress] = useState<number | null | undefined>(undefined)
+  const missing = Math.max(0, Limits.minStickersPerPack - pack.stickers.length)
+  const version = String(pack.updatedAt)
+  const synced = state?.added === true && state.syncedVersion === version
+
+  const add = async () => {
+    setProgress(0)
+    try {
+      const upload = await library.whatsAppUpload(pack.id)
+      const result = await host.addToWhatsApp(upload, (fraction) => setProgress(fraction < 1 ? fraction : null))
+      if (result === 'added') toast('Pacchetto aggiunto a WhatsApp.', 'success')
+      else if (result === 'updated') toast('Pacchetto aggiornato: WhatsApp lo ricarica a breve.', 'success')
+    } catch (error) {
+      toast(errorMessage(error), 'error')
+    } finally {
+      setProgress(undefined)
+      refresh()
+    }
+  }
+
+  let title = 'Aggiungi a WhatsApp'
+  let text = 'Il pacchetto compare tra gli sticker di WhatsApp, con i suoni.'
+  let disabled = false
+  if (missing > 0) {
+    text = missing === 1 ? 'Serve ancora 1 sticker: WhatsApp accetta pacchetti da 3 a 30.' : `Servono ancora ${missing} sticker: WhatsApp accetta pacchetti da 3 a 30.`
+    disabled = true
+  } else if (state && !state.installed) {
+    text = 'WhatsApp non è installato su questo telefono.'
+    disabled = true
+  } else if (synced) {
+    title = 'Già su WhatsApp'
+    text = 'Il pacchetto è tra i tuoi sticker. Se lo modifichi, qui potrai aggiornarlo.'
+    disabled = true
+  } else if (state?.added) {
+    title = 'Aggiorna su WhatsApp'
+    text = 'Hai modificato il pacchetto: manda a WhatsApp la versione nuova.'
+  }
+
+  return (
+    <>
+      <SendCard
+        variant={synced ? 'done' : disabled ? undefined : 'primary'}
+        icon={<Icon name={synced ? 'check' : 'whatsapp'} brand={!synced} />}
+        title={title}
+        text={text}
+        onClick={add}
+        disabled={disabled || progress !== undefined}
+      />
+      {progress !== undefined ? (
+        <TaskDialog
+          title={state?.added ? 'Aggiorno il pacchetto' : 'Preparo il pacchetto'}
+          message={progress === null ? 'Apro WhatsApp…' : 'Passo gli sticker a WhatsApp…'}
+          progress={progress}
+        />
+      ) : null}
+    </>
+  )
+}
+
 export function PackView({ pack, actions }: { pack: StoredPack; actions: PackActions }) {
   const [openSticker, setOpenSticker] = useState<string | null>(null)
   const ready = packIsReady(pack)
@@ -51,6 +162,16 @@ export function PackView({ pack, actions }: { pack: StoredPack; actions: PackAct
   const sounds = packSoundCount(pack)
   const empty = pack.stickers.length === 0
   const sticker = pack.stickers.find((item) => item.id === openSticker) ?? null
+
+  const zipCard = (
+    <SendCard
+      icon={<Icon name="box-archive" />}
+      title="File WebP e Opus"
+      text="Un archivio ZIP con gli sticker e i suoni nel formato di WhatsApp, per altre app."
+      onClick={actions.onExportZip}
+    />
+  )
+  const videoCard = (text: string) => <SendCard icon={<Icon name="film" />} title="Video MP4" text={text} onClick={actions.onExportVideos} />
 
   return (
     <div className="pack-view">
@@ -86,8 +207,8 @@ export function PackView({ pack, actions }: { pack: StoredPack; actions: PackAct
             className="btn"
             items={[
               { label: 'Rinomina', icon: 'pen', onSelect: actions.onRename },
-              { label: 'Esporta per iPhone (.stickerit)', icon: 'file-export', onSelect: actions.onExportPack, disabled: empty },
-              { label: 'Scarica i video MP4', icon: 'film', onSelect: actions.onExportVideos, disabled: empty },
+              { label: 'Esporta il pacchetto (.stickerit)', icon: 'file-export', onSelect: actions.onExportPack, disabled: empty },
+              { label: 'Video MP4', icon: 'film', onSelect: actions.onExportVideos, disabled: empty },
               { label: 'Archivio WebP e Opus (ZIP)', icon: 'box-archive', onSelect: actions.onExportZip, disabled: empty },
               { label: 'Elimina pacchetto', icon: 'trash-can', onSelect: actions.onDelete, danger: true, separatorBefore: true },
             ]}
@@ -99,37 +220,46 @@ export function PackView({ pack, actions }: { pack: StoredPack; actions: PackAct
 
       {!empty ? (
         <div className="send-panel">
-          <button type="button" className="send-card" onClick={isDesktop ? actions.onSendToPhone : actions.onExportPack}>
-            <span className="send-icon">
-              <Icon name="apple" brand />
-            </span>
-            <strong>{isDesktop ? 'Invia all\'iPhone' : 'Per iPhone'}</strong>
-            <span>
-              {isDesktop
-                ? 'Inquadra un codice QR e il pacchetto si apre nell\'app StickerIt, pronto per WhatsApp.'
-                : 'Scarica il pacchetto .stickerit e aprilo con l\'app StickerIt per aggiungerlo a WhatsApp.'}
-            </span>
-          </button>
-          <button type="button" className="send-card" onClick={actions.onExportVideos}>
-            <span className="send-icon">
-              <Icon name="android" brand />
-            </span>
-            <strong>Per Android</strong>
-            <span>Scarica i video MP4 e trasformali in sticker con il suono dall'editor di WhatsApp.</span>
-          </button>
-          <button type="button" className="send-card" onClick={actions.onExportZip}>
-            <span className="send-icon">
-              <Icon name="box-archive" />
-            </span>
-            <strong>File WebP e Opus</strong>
-            <span>Un archivio ZIP con gli sticker e i suoni nel formato di WhatsApp, per altre app.</span>
-          </button>
+          {host.kind === 'android' ? (
+            <>
+              <WhatsAppCard pack={pack} />
+              <SendCard
+                icon={<Icon name="share-nodes" />}
+                title="Condividi il pacchetto"
+                text="Manda il file .stickerit a un amico: lo apre con StickerIt su iPhone o Android."
+                onClick={actions.onExportPack}
+              />
+              {videoCard('Per chi non ha l\'app: con l\'editor di WhatsApp diventano sticker con il suono.')}
+            </>
+          ) : host.kind === 'windows' ? (
+            <>
+              <SendCard
+                icon={<Icon name="qrcode" />}
+                title="Invia al telefono"
+                text="Inquadra il codice QR con il telefono: il pacchetto si apre nell'app StickerIt, pronto per WhatsApp."
+                onClick={actions.onSendToPhone}
+              />
+              {videoCard('Senza app: trasformali in sticker con il suono dall\'editor di WhatsApp.')}
+              {zipCard}
+            </>
+          ) : (
+            <>
+              <SendCard
+                icon={<Icon name="mobile-screen" />}
+                title="App StickerIt"
+                text="Scarica il pacchetto .stickerit e aprilo con l'app su iPhone o Android: va su WhatsApp con i suoni."
+                onClick={actions.onExportPack}
+              />
+              {videoCard('Senza app: trasformali in sticker con il suono dall\'editor di WhatsApp.')}
+              {zipCard}
+            </>
+          )}
         </div>
       ) : null}
 
       <div className="grid-head">
         <h2>Sticker</h2>
-        {!empty ? <span className="faint" style={{ fontSize: 12.5 }}>Clicca uno sticker per ascoltarlo e modificarlo</span> : null}
+        {!empty ? <span className="faint" style={{ fontSize: 12.5 }}>{host.kind === 'android' ? 'Tocca' : 'Clicca'} uno sticker per ascoltarlo e modificarlo</span> : null}
       </div>
       <ul className="sticker-grid">
         {pack.stickers.map((item) => (
@@ -230,7 +360,7 @@ function StickerDialog({ pack, sticker, onClose }: { pack: StoredPack; sticker: 
                 run('video', async () => {
                   const loaded = await files()
                   const blob = await exportStickerVideo(loaded.image, loaded.sound, await opusCodec())
-                  await saveBlob(blob, `${name}.mp4`)
+                  await deliverFile(blob, `${name}.mp4`, sticker.title ?? 'Sticker')
                 })
               }
             >
@@ -241,7 +371,7 @@ function StickerDialog({ pack, sticker, onClose }: { pack: StoredPack; sticker: 
               type="button"
               className="btn"
               disabled={working !== null}
-              onClick={() => run('webp', async () => void (await saveBlob(new Blob([(await files()).image as BlobPart], { type: 'image/webp' }), `${name}.webp`)))}
+              onClick={() => run('webp', async () => void (await deliverFile(new Blob([(await files()).image as BlobPart], { type: 'image/webp' }), `${name}.webp`, sticker.title ?? 'Sticker')))}
             >
               <Icon name="image" />
               Immagine WebP
@@ -254,7 +384,7 @@ function StickerDialog({ pack, sticker, onClose }: { pack: StoredPack; sticker: 
                 onClick={() =>
                   run('opus', async () => {
                     const loaded = await files()
-                    if (loaded.sound) await saveBlob(new Blob([loaded.sound as BlobPart], { type: 'audio/ogg' }), `${name}.opus`)
+                    if (loaded.sound) await deliverFile(new Blob([loaded.sound as BlobPart], { type: 'audio/ogg' }), `${name}.opus`, sticker.title ?? 'Sticker')
                   })
                 }
               >

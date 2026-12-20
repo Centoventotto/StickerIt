@@ -8,6 +8,7 @@ import { pngFromCanvas } from '../engine/render.ts'
 import { validateSound } from '../engine/sound.ts'
 import { decodeAnimation } from '../engine/video-export.ts'
 import { validateAnimatedSticker } from '../engine/webp.ts'
+import { host, type WhatsAppPackUpload } from '../platform/host.ts'
 
 export interface StoredSticker {
   id: string
@@ -149,6 +150,8 @@ export class LibraryStore {
     if (!pack) return
     this.commit(this.snapshot.packs.filter((item) => item.id !== id))
     await this.deleteFiles(pack.stickers.map((sticker) => sticker.id))
+    // The Android app keeps a copy of the files it handed to WhatsApp.
+    if (host.canAddToWhatsApp) await host.removeFromWhatsApp(id).catch(() => undefined)
   }
 
   private async deleteFiles(ids: string[]) {
@@ -294,6 +297,34 @@ export class LibraryStore {
       stickers.push({ image: files.image, sound: files.sound, emojis: sticker.emojis, accessibilityText: null, title: sticker.title })
     }
     return encodePackFile({ name: pack.name, publisher: pack.publisher, tray: await this.trayPNG(pack), stickers })
+  }
+
+  /** The files the Android app hands to WhatsApp. */
+  async whatsAppUpload(packId: string): Promise<WhatsAppPackUpload> {
+    const pack = this.pack(packId)
+    if (!pack) throw new StickerError('Pacchetto non trovato.')
+    if (pack.stickers.length < Limits.minStickersPerPack) {
+      throw new StickerError(`Per WhatsApp servono almeno ${Limits.minStickersPerPack} sticker nel pacchetto.`)
+    }
+    const tray = await this.trayPNG(pack)
+    if (!tray) throw new StickerError('Non riesco a creare l\'icona del pacchetto.')
+    const stickers: WhatsAppPackUpload['stickers'] = []
+    for (const sticker of pack.stickers) {
+      const files = await this.files(sticker.id)
+      stickers.push({
+        image: new Blob([files.image as BlobPart], { type: 'image/webp' }),
+        sound: files.sound ? new Blob([files.sound as BlobPart], { type: 'audio/ogg' }) : null,
+        emojis: canonicalEmojis(sticker.emojis),
+      })
+    }
+    return {
+      identifier: pack.id,
+      name: pack.name,
+      publisher: pack.publisher.trim() || 'StickerIt',
+      version: String(pack.updatedAt),
+      tray: new Blob([tray as BlobPart], { type: 'image/png' }),
+      stickers,
+    }
   }
 
   async exportZip(packId: string): Promise<Blob> {

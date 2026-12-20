@@ -21,6 +21,20 @@ windows/tools/
 node_modules/
 web/dist/
 
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/www/
+*.jks
+*.keystore
+
+# The web app copied into the Windows program
+windows/StickerIt.Desktop/wwwroot/
+
 # Python
 __pycache__/
 *.pyc

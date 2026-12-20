@@ -5,12 +5,12 @@ import { mediaKind, type OpenedMedia } from './engine/media.ts'
 import { packFileExtension, safeFileName } from './engine/pack.ts'
 import { opusCodec } from './engine/tools.ts'
 import { exportStickerVideo } from './engine/video-export.ts'
-import { isDesktop } from './platform/desktop.ts'
-import { canShareFile, pickFiles, saveBlob, shareFile } from './platform/files.ts'
+import { deliverFile, pickFiles } from './platform/files.ts'
+import { host, type IncomingItems, onIncoming, setBackHandler } from './platform/host.ts'
 import { library, type StoredPack } from './store/library.ts'
 import { getSettings, updateSettings } from './store/settings.ts'
 import { useStickerURL } from './ui/common.tsx'
-import { ConfirmDialog, errorMessage, Icon, useToast } from './ui/controls.tsx'
+import { ConfirmDialog, errorMessage, hasOpenLayer, Icon, pressEscape, useToast } from './ui/controls.tsx'
 import { HelpDialog, PackDialog, PhoneDialog, SettingsDialog, TaskDialog } from './ui/dialogs.tsx'
 import { Editor } from './ui/editor/Editor.tsx'
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx'
@@ -20,7 +20,7 @@ import { PackView } from './ui/PackView.tsx'
 import { BrandMark } from './ui/shapes.tsx'
 
 type Modal =
-  | { kind: 'new-sticker'; file?: File | null }
+  | { kind: 'new-sticker'; file?: File | null; link?: string | null }
   | { kind: 'pack'; pack: StoredPack | null }
   | { kind: 'delete-pack'; pack: StoredPack }
   | { kind: 'settings' }
@@ -65,6 +65,32 @@ export function App() {
     void library.load()
   }, [])
 
+  // The Android back button closes what is on top; with nothing open the app goes to the background.
+  const backState = useRef({ editor: false, sidebar: false, busy: false })
+  backState.current = { editor: editor !== null, sidebar: sidebarOpen, busy: task !== null }
+  useEffect(() => {
+    setBackHandler(() => {
+      const state = backState.current
+      if (hasOpenLayer() || state.editor) {
+        pressEscape()
+        return true
+      }
+      if (state.sidebar) {
+        setSidebarOpen(false)
+        return true
+      }
+      return state.busy
+    })
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && backState.current.sidebar && !hasOpenLayer()) setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      setBackHandler(null)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
   const packs = snapshot.packs
   const selected = packs.find((pack) => pack.id === selectedId) ?? packs[0] ?? null
 
@@ -74,7 +100,7 @@ export function App() {
     setSidebarOpen(false)
   }
 
-  const newSticker = (file?: File | null) => setModal({ kind: 'new-sticker', file: file ?? null })
+  const newSticker = (file?: File | null, link?: string | null) => setModal({ kind: 'new-sticker', file: file ?? null, link: link ?? null })
 
   const importPack = async (file?: File) => {
     const chosen = file ?? (await pickFiles(`.${packFileExtension},application/json,application/vnd.stickerit+json`))[0]
@@ -99,13 +125,7 @@ export function App() {
   const exportPack = async (pack: StoredPack) => {
     try {
       const blob = await library.exportPackFile(pack.id)
-      const name = `${safeFileName(pack.name)}.${packFileExtension}`
-      const file = new File([blob], name, { type: blob.type })
-      if (!isDesktop && canShareFile(file) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        await shareFile(file, pack.name)
-      } else {
-        await saveBlob(blob, name)
-      }
+      await deliverFile(blob, `${safeFileName(pack.name)}.${packFileExtension}`, pack.name)
     } catch (error) {
       toast(errorMessage(error), 'error')
     }
@@ -113,7 +133,7 @@ export function App() {
 
   const exportZip = async (pack: StoredPack) => {
     try {
-      await saveBlob(await library.exportZip(pack.id), `${safeFileName(pack.name)}.zip`)
+      await deliverFile(await library.exportZip(pack.id), `${safeFileName(pack.name)}.zip`, pack.name)
     } catch (error) {
       toast(errorMessage(error), 'error')
     }
@@ -130,14 +150,15 @@ export function App() {
         const video = await exportStickerVideo(stored.image, stored.sound, opus)
         files[`${String(index + 1).padStart(2, '0')}.mp4`] = new Uint8Array(await video.arrayBuffer())
       }
+      setTask(null)
       if (pack.stickers.length === 1) {
-        await saveBlob(new Blob([Object.values(files)[0] as BlobPart], { type: 'video/mp4' }), `${safeFileName(pack.name)}.mp4`)
+        await deliverFile(new Blob([Object.values(files)[0] as BlobPart], { type: 'video/mp4' }), `${safeFileName(pack.name)}.mp4`, pack.name)
       } else {
         files['LEGGIMI.txt'] = strToU8(
           'Manda questi video sul telefono. In WhatsApp apri una chat, tocca l\'icona degli sticker, poi "Crea sticker", scegli un video e attiva il suono.\r\n',
         )
         const zipped = zipSync(files, { level: 0 })
-        await saveBlob(new Blob([zipped as BlobPart], { type: 'application/zip' }), `${safeFileName(pack.name)} - video.zip`)
+        await deliverFile(new Blob([zipped as BlobPart], { type: 'application/zip' }), `${safeFileName(pack.name)} - video.zip`, pack.name)
       }
     } catch (error) {
       toast(errorMessage(error), 'error')
@@ -145,6 +166,34 @@ export function App() {
       setTask(null)
     }
   }
+
+  // Files and links opened with the app ("Open with", "Share", the QR code of the Windows program).
+  const incoming = useRef<(items: IncomingItems) => void>(() => undefined)
+  incoming.current = (items) => {
+    if (editor) {
+      toast('Chiudi l\'editor per aprire il nuovo file.', 'info')
+      return
+    }
+    void (async () => {
+      for (const entry of items.files) {
+        try {
+          const file = await host.fetchFile(entry.url, entry.name)
+          if (file.name.toLowerCase().endsWith(`.${packFileExtension}`)) await importPack(file)
+          else if (mediaKind(file)) newSticker(file)
+          else toast(`"${file.name}" non è un video, un audio, una foto o un pacchetto StickerIt.`, 'error')
+        } catch (error) {
+          toast(errorMessage(error), 'error')
+        }
+      }
+      const link = items.links[0]
+      if (link) newSticker(null, link)
+    })()
+  }
+  useEffect(() => {
+    const stop = onIncoming((items) => incoming.current(items))
+    host.ready()
+    return stop
+  }, [])
 
   // Files dropped anywhere: media opens the editor, .stickerit files are imported.
   const onDrop = (event: React.DragEvent) => {
@@ -278,7 +327,11 @@ export function App() {
               <div className="step">
                 <span className="step-number">1</span>
                 <b>Scegli il contenuto</b>
-                <span>Un video, un audio o una foto, anche trascinandoli qui.</span>
+                <span>
+                  {host.kind === 'android'
+                    ? 'Un video, un audio o una foto del telefono, o un link di YouTube.'
+                    : 'Un video, un audio o una foto, anche trascinandoli qui.'}
+                </span>
               </div>
               <div className="step">
                 <span className="step-number">2</span>
@@ -288,7 +341,11 @@ export function App() {
               <div className="step">
                 <span className="step-number">3</span>
                 <b>Mandalo su WhatsApp</b>
-                <span>Con l'app per iPhone o con un video MP4 su Android.</span>
+                <span>
+                  {host.kind === 'android'
+                    ? 'Tocca Aggiungi a WhatsApp: gli sticker arrivano con i suoni.'
+                    : 'Con l\'app StickerIt su iPhone e Android, o con un video MP4.'}
+                </span>
               </div>
             </div>
           </div>
@@ -308,6 +365,7 @@ export function App() {
       {modal?.kind === 'new-sticker' ? (
         <NewStickerDialog
           initialFile={modal.file}
+          initialLink={modal.link}
           onClose={() => setModal(null)}
           onOpen={(media) => {
             setModal(null)

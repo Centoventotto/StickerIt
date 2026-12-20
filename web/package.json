@@ -2,13 +2,15 @@
   "name": "stickerit-web",
   "private": true,
   "version": "1.0.0",
-  "description": "StickerIt: sticker animati con il suono per WhatsApp, nel browser e nel programma per Windows.",
+  "description": "StickerIt: sticker animati con il suono per WhatsApp, nel browser, nel programma per Windows e nell'app per Android.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "build:desktop": "tsc --noEmit -p tsconfig.json && vite build --mode desktop --outDir ../windows/StickerIt.Desktop/wwwroot --emptyOutDir",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.ts",
+    "build:android": "tsc --noEmit -p tsconfig.json && vite build --mode android --outDir ../android/app/src/main/assets/www --emptyOutDir"
   },
   "dependencies": {
     "@evan/opus": "1.0.3",

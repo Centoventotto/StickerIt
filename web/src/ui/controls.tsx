@@ -147,6 +147,36 @@ export function Slider({
   )
 }
 
+// MARK: - Layers
+
+/**
+ * Dialogs and menus that close with Escape (and with the Android back button). Only the topmost
+ * one reacts, so Escape in a confirmation closes the confirmation and not the dialog below it.
+ */
+const layers: symbol[] = []
+
+function useLayer(active: boolean): () => boolean {
+  const id = useRef(Symbol('layer'))
+  useEffect(() => {
+    if (!active) return
+    const layer = id.current
+    layers.push(layer)
+    return () => {
+      const index = layers.lastIndexOf(layer)
+      if (index >= 0) layers.splice(index, 1)
+    }
+  }, [active])
+  return () => layers[layers.length - 1] === id.current
+}
+
+/** Whether a dialog or a menu is open. */
+export const hasOpenLayer = () => layers.length > 0
+
+/** Closes the topmost dialog, menu or editor, as the Escape key does. */
+export function pressEscape() {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+}
+
 // MARK: - Dialog
 
 export function Dialog({
@@ -170,6 +200,7 @@ export function Dialog({
   const titleId = useId()
   const close = useRef(onClose)
   close.current = onClose
+  const isTop = useLayer(true)
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -177,8 +208,9 @@ export function Dialog({
     const focusable = node?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button:not(.dialog-close)')
     ;(focusable ?? node)?.focus()
     const onKey = (event: KeyboardEvent) => {
+      if (!isTop()) return
       if (event.key === 'Escape') {
-        event.stopPropagation()
+        event.stopImmediatePropagation()
         close.current()
       }
       if (event.key === 'Tab' && node) {
@@ -258,6 +290,7 @@ export function MenuButton({
   align?: 'start' | 'end'
 }) {
   const [open, setOpen] = useState(false)
+  const isTop = useLayer(open)
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -280,8 +313,8 @@ export function MenuButton({
       if (!menu.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
+      if (event.key === 'Escape' && isTop()) {
+        event.stopImmediatePropagation()
         setOpen(false)
         button.current?.focus()
       }

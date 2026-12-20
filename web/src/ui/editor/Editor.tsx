@@ -40,6 +40,8 @@ import { audioContext, PlayheadClock } from './playback.ts'
 import { Preview } from './Preview.tsx'
 import { Timeline } from './Timeline.tsx'
 
+const touchScreen = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 const tabs: { id: EditorTab; label: string; icon: string }[] = [
   { id: 'trim', label: 'Taglio', icon: 'scissors' },
   { id: 'visual', label: 'Immagine', icon: 'image' },
@@ -316,10 +318,14 @@ export function Editor({
               </button>
             ) : null}
           </div>
-          <span className="field-hint">
-            Trascina l'onda qui sotto per scegliere il momento. Con <span className="kbd">←</span> <span className="kbd">→</span> sposti di un decimo, con
-            Maiusc di un secondo.
-          </span>
+          {touchScreen ? (
+            <span className="field-hint">Trascina l'onda per scegliere il momento; tocca la barra sotto per saltare in un altro punto del file.</span>
+          ) : (
+            <span className="field-hint">
+              Trascina l'onda qui sotto per scegliere il momento. Con <span className="kbd">←</span> <span className="kbd">→</span> sposti di un decimo, con
+              Maiusc di un secondo.
+            </span>
+          )}
         </section>
       ) : (
         <div className="notice">
@@ -450,7 +456,11 @@ export function Editor({
               Centra
             </button>
           </div>
-          <span className="field-hint">Trascina l'anteprima per spostare l'inquadratura; usa la rotella o due dita per lo zoom. Doppio clic per centrare.</span>
+          <span className="field-hint">
+            {touchScreen
+              ? 'Trascina l\'anteprima per spostare l\'inquadratura e allarga due dita per lo zoom. Doppio tocco per centrare.'
+              : 'Trascina l\'anteprima per spostare l\'inquadratura; usa la rotella o due dita per lo zoom. Doppio clic per centrare.'}
+          </span>
         </section>
       ) : null}
     </>

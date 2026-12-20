@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { acceptedFileTypes, mediaKind, type OpenedMedia, openMedia } from '../engine/media.ts'
-import { desktop, isDesktop, type LinkDownloadStatus } from '../platform/desktop.ts'
+import { host, type LinkDownloadStatus } from '../platform/host.ts'
 import { pickFiles } from '../platform/files.ts'
 import { Dialog, errorMessage, Icon, Progress, Segmented } from './controls.tsx'
 
 type LinkMode = 'video' | 'audio'
 
-export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (media: OpenedMedia) => void; onClose: () => void; initialFile?: File | null }) {
+export function NewStickerDialog({
+  onOpen,
+  onClose,
+  initialFile,
+  initialLink,
+}: {
+  onOpen: (media: OpenedMedia) => void
+  onClose: () => void
+  initialFile?: File | null
+  initialLink?: string | null
+}) {
   const [dragging, setDragging] = useState(false)
   const [opening, setOpening] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [link, setLink] = useState('')
+  const [link, setLink] = useState(initialLink ?? '')
   const [linkMode, setLinkMode] = useState<LinkMode>('video')
   const [download, setDownload] = useState<{ id: string; status: LinkDownloadStatus | null } | null>(null)
   const cancelled = useRef(false)
@@ -35,16 +45,17 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
 
   useEffect(() => {
     if (initialFile) void openFile(initialFile)
+    else if (initialLink && host.canDownloadLinks) void startDownload(initialLink)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialFile])
+  }, [initialFile, initialLink])
 
   const choose = async (accept: string) => {
     const [file] = await pickFiles(accept)
     if (file) await openFile(file)
   }
 
-  const startDownload = async () => {
-    const url = link.trim()
+  const startDownload = async (value = link) => {
+    const url = value.trim()
     if (!/^https?:\/\//i.test(url)) {
       setError('Incolla un link completo, che inizia con https://')
       return
@@ -52,17 +63,17 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
     setError(null)
     cancelled.current = false
     try {
-      const { id } = await desktop.startLinkDownload(url, linkMode)
+      const { id } = await host.startLinkDownload(url, linkMode)
       setDownload({ id, status: null })
       for (;;) {
         await new Promise((resolve) => setTimeout(resolve, 500))
         if (cancelled.current) return
-        const status = await desktop.linkStatus(id)
+        const status = await host.linkStatus(id)
         setDownload({ id, status })
         if (status.state === 'error') throw new Error(status.message)
         if (status.state === 'cancelled') return
         if (status.state === 'done') {
-          const files = await Promise.all(status.files.map((file) => desktop.fetchDownloadedFile(file.url, file.name)))
+          const files = await Promise.all(status.files.map((file) => host.fetchFile(file.url, file.name)))
           const opened = await Promise.all(files.map((file) => openMedia(file)))
           const video = opened.find((item) => item.video)
           const audio = opened.find((item) => item.audio)
@@ -87,7 +98,7 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
 
   const cancelDownload = () => {
     cancelled.current = true
-    if (download) void desktop.cancelLinkDownload(download.id).catch(() => undefined)
+    if (download) void host.cancelLinkDownload(download.id).catch(() => undefined)
     setDownload(null)
   }
 
@@ -145,7 +156,7 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
         </button>
       </div>
 
-      {isDesktop ? (
+      {host.canDownloadLinks ? (
         <>
           <div className="divider-label">oppure da un link</div>
           <div className="field">
@@ -154,7 +165,7 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
                 className="input"
                 type="url"
                 inputMode="url"
-                placeholder="Link di YouTube, TikTok, Instagram…"
+                placeholder={host.linkPlaceholder}
                 aria-label="Link del video"
                 value={link}
                 disabled={busy}
@@ -163,7 +174,7 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
                   if (event.key === 'Enter' && link.trim() && !busy) void startDownload()
                 }}
               />
-              <button type="button" className="btn" onClick={startDownload} disabled={!link.trim() || busy}>
+              <button type="button" className="btn" onClick={() => void startDownload()} disabled={!link.trim() || busy}>
                 <Icon name="download" />
                 Scarica
               </button>
@@ -193,7 +204,7 @@ export function NewStickerDialog({ onOpen, onClose, initialFile }: { onOpen: (me
       ) : (
         <div className="notice">
           <Icon name="link" />
-          <span>I link di YouTube si usano dall'app per iPhone e dal programma per Windows. Qui puoi caricare i file dal computer o dal telefono.</span>
+          <span>I link di YouTube si usano dalle app per iPhone e Android e dal programma per Windows. Qui puoi caricare i file dal computer o dal telefono.</span>
         </div>
       )}
 

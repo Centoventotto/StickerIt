@@ -1,12 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-export default defineConfig(({ mode }) => ({
+// The same build runs everywhere: the page asks the program around it what it can do
+// (src/platform/host.ts). `--mode android` and `--mode desktop` only change where it goes.
+export default defineConfig({
   plugins: [react()],
   base: './',
-  define: {
-    __DESKTOP__: JSON.stringify(mode === 'desktop'),
-  },
   worker: {
     format: 'es',
   },
@@ -18,4 +17,4 @@ export default defineConfig(({ mode }) => ({
   optimizeDeps: {
     exclude: ['@jsquash/webp', '@evan/opus'],
   },
-}))
+})

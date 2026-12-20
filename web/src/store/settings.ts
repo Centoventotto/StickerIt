@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import type { StickerShape } from '../engine/types.ts'
+import { host } from '../platform/host.ts'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
@@ -73,6 +74,8 @@ export function applyTheme() {
     const dark = preference === 'dark' || (preference === 'system' && media.matches)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#161616' : '#F5F5F3')
+    const styles = getComputedStyle(document.documentElement)
+    host.setTheme(dark, styles.getPropertyValue('--bg-sidebar').trim(), styles.getPropertyValue('--bg-app').trim())
   }
   apply()
   media.addEventListener('change', apply)

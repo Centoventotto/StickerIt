@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Limits } from '../engine/limits.ts'
-import { desktop, type PhoneShare } from '../platform/desktop.ts'
+import { host, type PhoneShare } from '../platform/host.ts'
 import { library, type StoredPack } from '../store/library.ts'
 import { type ThemePreference, updateSettings, useSettings } from '../store/settings.ts'
 import { ConfirmDialog, Dialog, errorMessage, Icon, Progress, Segmented, SwitchRow, useToast } from './controls.tsx'
@@ -178,18 +178,18 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
       </section>
       <section className="help-section">
         <h3>
-          <Icon name="apple" brand />
-          Su iPhone
+          <Icon name="mobile-screen" />
+          Su iPhone e Android
         </h3>
         <p>
-          Installa l'app StickerIt, poi apri il pacchetto <span className="code">.stickerit</span> (da AirDrop, File o con il codice QR del programma per
-          Windows) e tocca Aggiungi a WhatsApp. I suoni restano attaccati agli sticker.
+          Con l'app StickerIt i pacchetti vanno su WhatsApp con i suoni: crea gli sticker direttamente sul telefono, oppure apri un pacchetto{' '}
+          <span className="code">.stickerit</span> ricevuto da un amico, dal sito o con il codice QR del programma per Windows, e tocca Aggiungi a WhatsApp.
         </p>
       </section>
       <section className="help-section">
         <h3>
-          <Icon name="android" brand />
-          Su Android
+          <Icon name="film" />
+          Senza app
         </h3>
         <p>
           Scarica il video MP4 dello sticker e mandalo sul telefono. In WhatsApp apri una chat, tocca l'icona degli sticker, poi Crea sticker, scegli il video e
@@ -241,7 +241,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-// MARK: - Send to iPhone (Windows program)
+// MARK: - Send to a phone (Windows program)
 
 export function PhoneDialog({ pack, onClose }: { pack: StoredPack; onClose: () => void }) {
   const [share, setShare] = useState<PhoneShare | null>(null)
@@ -251,25 +251,25 @@ export function PhoneDialog({ pack, onClose }: { pack: StoredPack; onClose: () =
     let alive = true
     library
       .exportPackFile(pack.id)
-      .then((blob) => desktop.sharePack(blob, pack.name))
+      .then((blob) => host.sharePack(blob, pack.name))
       .then((result) => alive && setShare(result))
       .catch((caught) => alive && setError(errorMessage(caught)))
     return () => {
       alive = false
-      void desktop.stopSharing().catch(() => undefined)
+      void host.stopSharing().catch(() => undefined)
     }
   }, [pack.id, pack.name])
 
   const svg = useMemo(() => {
     if (!share) return ''
     const code = qrcode(0, 'M')
-    code.addData(share.importURL)
+    code.addData(share.pageURL)
     code.make()
     return code.createSvgTag({ cellSize: 4, margin: 0, scalable: true })
   }, [share])
 
   return (
-    <Dialog title="Invia all'iPhone" onClose={onClose} width={600}>
+    <Dialog title="Invia al telefono" onClose={onClose} width={600}>
       {error ? (
         <div className="notice notice-error">
           <Icon name="circle-exclamation" />
@@ -282,20 +282,20 @@ export function PhoneDialog({ pack, onClose }: { pack: StoredPack; onClose: () =
           </div>
           <ol className="steps-list">
             <li>
-              Collega l'iPhone alla <b>stessa rete Wi-Fi</b> di questo computer.
+              Collega il telefono alla <b>stessa rete Wi-Fi</b> di questo computer.
             </li>
             <li>
-              Inquadra il codice con la <b>Fotocamera</b> e tocca il link: si apre l'app StickerIt.
+              Inquadra il codice con la <b>fotocamera</b> e apri il link.
             </li>
             <li>
-              Nell'app tocca <b>Aggiungi a WhatsApp</b>.
+              Tocca <b>Apri in StickerIt</b>, poi <b>Aggiungi a WhatsApp</b>. Serve l'app StickerIt per iPhone o Android.
             </li>
           </ol>
         </div>
       )}
       {share ? (
         <p className="faint" style={{ fontSize: 12.5 }}>
-          Il pacchetto resta disponibile finché questa finestra è aperta. Da altri dispositivi puoi scaricarlo da <span className="code">{share.downloadURL}</span>
+          Il pacchetto resta disponibile finché questa finestra è aperta. Indirizzo del file: <span className="code">{share.downloadURL}</span>
         </p>
       ) : null}
     </Dialog>

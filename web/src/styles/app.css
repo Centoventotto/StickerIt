@@ -926,6 +926,30 @@ input[type='range']:disabled {
   font-size: 16px;
 }
 
+.send-card.primary {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.send-card.primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.send-card.primary .send-icon {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.send-card.done:disabled {
+  opacity: 1;
+}
+
+.send-card.done .send-icon {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
 .send-card strong {
   font-weight: 600;
 }
@@ -1964,6 +1988,14 @@ input[type='range']:disabled {
     transition: transform 200ms var(--ease);
   }
 
+  .sidebar:not(.open) {
+    visibility: hidden;
+    box-shadow: none;
+    transition:
+      transform 200ms var(--ease),
+      visibility 0s linear 200ms;
+  }
+
   .sidebar.open {
     transform: none;
   }
@@ -1996,15 +2028,17 @@ input[type='range']:disabled {
     padding: 20px 16px 40px;
   }
 
-  .pack-header {
-    flex-direction: column;
-  }
-
   .pack-actions {
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
 
-  .steps {
+  /* The bar at the top already has "Nuovo". */
+  .pack-actions .btn-primary {
+    display: none;
+  }
+
+  .steps,
+  .send-panel {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -2063,5 +2097,24 @@ input[type='range']:disabled {
   *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+  }
+}
+
+/* Touch screens: no grey flash on tap, no accidental text selection on controls. */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role='tab'],
+  [role='radio'],
+  .sticker-tile,
+  .pack-item,
+  .send-card,
+  .timeline,
+  .preview-frame {
+    -webkit-user-select: none;
+    user-select: none;
   }
 }

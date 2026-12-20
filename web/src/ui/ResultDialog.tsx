@@ -5,7 +5,7 @@ import { Limits } from '../engine/limits.ts'
 import { safeFileName } from '../engine/pack.ts'
 import { opusCodec } from '../engine/tools.ts'
 import { exportStickerVideo } from '../engine/video-export.ts'
-import { saveBlob } from '../platform/files.ts'
+import { deliverFile, prefersSharing } from '../platform/files.ts'
 import { library } from '../store/library.ts'
 import { getSettings, updateSettings } from '../store/settings.ts'
 import { EmojiPicker } from './common.tsx'
@@ -117,7 +117,7 @@ export function ResultDialog({
     setExporting(true)
     try {
       const blob = await exportStickerVideo(composed.webp, composed.sound, await opusCodec())
-      await saveBlob(blob, `${safeFileName(title)}.mp4`)
+      await deliverFile(blob, `${safeFileName(title)}.mp4`, title)
     } catch (error) {
       toast(errorMessage(error), 'error')
     } finally {
@@ -135,7 +135,7 @@ export function ResultDialog({
         <>
           <button type="button" className="btn btn-ghost" onClick={exportVideo} disabled={exporting}>
             {exporting ? <span className="spinner" /> : <Icon name="film" />}
-            Scarica video MP4
+            {prefersSharing ? 'Condividi video MP4' : 'Scarica video MP4'}
           </button>
           <span className="spacer" />
           <button type="button" className="btn" onClick={onBack}>
