@@ -42,21 +42,70 @@ WhatsApp accetta pacchetti di altre app solo sul telefono.
 
 ## Installare
 
-### iPhone
+Scarica i file dall'ultima release: **[Releases → ultima versione](https://github.com/Centoventotto/StickerIt/releases/latest)**.
 
-1. Apri la scheda **Actions**, scegli l'ultima esecuzione riuscita del flusso **iOS** e scarica l'artefatto `StickerIt-iOS-…` (contiene `StickerIt.ipa`). Le versioni pubblicate con un tag `ios-v…` si trovano anche in **Releases**.
-2. Installa l'IPA con uno strumento di sideload che la firma con il tuo Apple ID, per esempio Sideloadly, AltStore o SideStore (oppure TrollStore se il dispositivo lo supporta).
-
-Requisiti: iOS 17 o successivo.
+| File | Per |
+| --- | --- |
+| `StickerIt.apk` | Android 8.0 o successivo |
+| `StickerIt.ipa` | iPhone con iOS 17 o successivo |
+| `StickerIt.exe` | Windows 10 o 11 a 64 bit |
+| `StickerIt-Sito.zip` | il sito, da pubblicare su un hosting statico |
+| `SHA256SUMS.txt` | le somme di controllo dei file |
 
 ### Android
 
-1. In **Actions** scegli l'ultima esecuzione riuscita del flusso **Android** e scarica l'artefatto `StickerIt-Android-…` (contiene `StickerIt.apk`). Con un tag `android-v…` l'APK finisce anche in **Releases**.
-2. Apri l'APK sul telefono e consenti l'installazione da questa fonte.
+1. Sul telefono apri la release e scarica `StickerIt.apk` (oppure copialo dal computer).
+2. Apri il file. Android chiede di consentire l'installazione di app da questa fonte (il browser o l'app File): consenti, torna indietro e tocca **Installa**.
+3. Se Google Play Protect mostra un avviso perché l'app non viene dal Play Store, scegli di installarla comunque.
+4. Apri StickerIt, crea almeno 3 sticker in un pacchetto e tocca **Aggiungi a WhatsApp**.
 
-Requisiti: Android 8.0 o successivo, Android System WebView aggiornato.
+Per aggiornare basta installare il nuovo APK sopra quello vecchio: i pacchetti restano. Requisiti: Android 8.0 o successivo; per i suoni WhatsApp 2.26.48.10 o successivo.
 
-**Firma dell'APK.** Senza chiave, ogni compilazione è firmata con una chiave di debug diversa: per installare una versione nuova bisogna prima disinstallare quella vecchia, e i pacchetti salvati nell'app si perdono. Per firmare sempre con la stessa chiave crea un keystore una volta sola:
+### iPhone
+
+L'IPA non è firmata: si installa firmandola con il proprio Apple ID tramite un programma di sideload, per esempio [Sideloadly](https://sideloadly.io) (Windows e Mac), [AltStore](https://altstore.io) o [SideStore](https://sidestore.io).
+
+1. Installa Sideloadly e collega l'iPhone al computer con il cavo.
+2. Trascina `StickerIt.ipa` in Sideloadly, inserisci il tuo Apple ID e premi **Start**.
+3. Sull'iPhone attiva la modalità sviluppatore (**Impostazioni → Privacy e sicurezza → Modalità sviluppatore**, poi riavvia) e autorizza il tuo Apple ID in **Impostazioni → Generali → VPN e gestione dispositivi**.
+4. Con un Apple ID gratuito l'app vale 7 giorni: poi va firmata di nuovo (AltStore e SideStore lo fanno da soli).
+
+Requisiti: iOS 17 o successivo; per i suoni WhatsApp 2.26.48.23 o successivo.
+
+### Windows
+
+1. Scarica `StickerIt.exe`. Se il browser avvisa che il file non viene scaricato spesso, scegli di mantenerlo.
+2. Mettilo dove preferisci: non serve installarlo. Avvialo con un doppio clic.
+3. Il programma non è firmato, quindi la prima volta Windows SmartScreen mostra «Windows ha protetto il PC»: clicca **Ulteriori informazioni → Esegui comunque**.
+
+Requisiti: Windows 10 o 11 a 64 bit con Microsoft Edge WebView2 (già presente in Windows 11 e nei Windows 10 aggiornati; se manca, il programma apre la pagina da cui scaricarlo). Per aggiornare sostituisci il file; per disinstallare cancella `StickerIt.exe` e la cartella `%LOCALAPPDATA%\StickerIt`.
+
+- I pacchetti e le impostazioni stanno in `%LOCALAPPDATA%\StickerIt`.
+- **Link**: al primo link il programma scarica dalle pagine ufficiali su GitHub [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [Deno](https://github.com/denoland/deno), che yt-dlp usa per YouTube. Controlla le somme SHA-256 pubblicate con ogni versione e aggiorna yt-dlp una volta al giorno, perché YouTube cambia spesso.
+- **Invia al telefono**: il telefono deve essere sulla stessa rete del computer. La prima volta Windows chiede se consentire l'accesso alla rete: consenti le reti private. Il pacchetto resta disponibile finché la finestra è aperta, al massimo 30 minuti.
+- Un file aperto con StickerIt (**Apri con**) o trascinato sulla finestra si apre nel programma, anche se è già avviato.
+
+### Sito
+
+Il sito è fatto di file statici e lavora tutto nel browser: i file non vengono caricati da nessuna parte.
+
+1. Scarica `StickerIt-Sito.zip` ed estrailo.
+2. Pubblica la cartella `StickerIt-Sito` su un hosting statico con HTTPS: per esempio trascinala su [Netlify Drop](https://app.netlify.com/drop), oppure usa GitHub Pages o Cloudflare Pages.
+3. Per provarlo sul computer, apri un terminale nella cartella estratta, esegui `python -m http.server 8080` e apri `http://localhost:8080`. Aprire `index.html` con un doppio clic non funziona: il browser blocca i moduli e i worker letti da file locali.
+
+I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile. I link di YouTube non si possono scaricare da un sito: servono l'app o il programma per Windows.
+
+### Controllare i file scaricati
+
+`SHA256SUMS.txt` contiene l'impronta SHA-256 di ogni file della release. Su Windows, in PowerShell: `Get-FileHash .\StickerIt.exe` e confronta il valore. Su macOS e Linux: `shasum -a 256 -c SHA256SUMS.txt` nella cartella dei file scaricati.
+
+### Versioni in sviluppo
+
+Ogni modifica su `main` viene compilata da GitHub Actions: nella scheda **Actions** i flussi **iOS**, **Android** e **Windows** hanno come artefatti `StickerIt-iOS-…`, `StickerIt-Android-…` e `StickerIt-Windows-…`. Un tag `ios-v…`, `android-v…` o `windows-v…` pubblica anche una release con il solo file di quella piattaforma.
+
+### Firma dell'APK
+
+GitHub Actions firma l'APK con la chiave di release salvata nei secret del repository, così ogni versione aggiorna quella installata. Senza quei secret (per esempio in un fork) l'APK viene firmato con una chiave di debug diversa a ogni compilazione, e per installare una versione nuova bisogna prima disinstallare quella vecchia. Per usare una chiave propria:
 
 ```sh
 keytool -genkeypair -v -keystore stickerit.jks -alias stickerit -keyalg RSA -keysize 4096 -validity 10000
@@ -72,30 +121,6 @@ e aggiungi in **Settings → Secrets and variables → Actions** questi secret:
 | `ANDROID_KEY_PASSWORD` | la password della chiave |
 
 Conserva una copia del keystore: senza, le versioni future non possono aggiornare l'app installata.
-
-### Windows
-
-1. In **Actions** scegli l'ultima esecuzione riuscita del flusso **Windows** e scarica l'artefatto `StickerIt-Windows-…` (contiene `StickerIt.exe`). Con un tag `windows-v…` il programma finisce anche in **Releases**.
-2. Avvia `StickerIt.exe`: non serve installarlo. Il programma non è firmato, quindi la prima volta Windows SmartScreen può chiedere conferma (**Ulteriori informazioni → Esegui comunque**).
-
-Requisiti: Windows 10 o 11 a 64 bit con Microsoft Edge WebView2 (già presente in Windows 11 e nei Windows 10 aggiornati; se manca, il programma apre la pagina da cui scaricarlo).
-
-- I dati stanno in `%LOCALAPPDATA%\StickerIt`.
-- **Link**: al primo link il programma scarica dalle pagine ufficiali su GitHub [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [Deno](https://github.com/denoland/deno), che yt-dlp usa per YouTube. Controlla le somme SHA-256 pubblicate con ogni versione e aggiorna yt-dlp una volta al giorno, perché YouTube cambia spesso.
-- **Invia al telefono**: il telefono deve essere sulla stessa rete del computer. La prima volta Windows chiede se consentire l'accesso alla rete: consenti le reti private. Il pacchetto resta disponibile finché la finestra è aperta, al massimo 30 minuti.
-- Un file aperto con StickerIt (**Apri con**) o trascinato sulla finestra si apre nel programma, anche se è già avviato.
-
-### Sito
-
-Il sito è fatto di file statici e lavora tutto nel browser: i file non vengono caricati da nessuna parte.
-
-```sh
-cd web
-npm ci
-npm run build   # crea web/dist
-```
-
-Il contenuto di `web/dist` si può pubblicare su qualsiasi hosting statico con HTTPS (GitHub Pages, Cloudflare Pages, Netlify). I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile. I link di YouTube non si possono scaricare da un sito: servono l'app o il programma per Windows.
 
 ## Struttura
 
