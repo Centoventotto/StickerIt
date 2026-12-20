@@ -3,7 +3,6 @@ import StickerKit
 import SwiftUI
 
 enum CreateRoute: Hashable {
-    case youtube
     case editor
     case result
 }
@@ -25,11 +24,7 @@ final class CreateFlowModel {
     func openEditor(with media: ImportedMedia) {
         editor = EditorModel(media: media)
         result = nil
-        if let index = path.firstIndex(of: .youtube) {
-            path = Array(path.prefix(index)) + [.editor]
-        } else {
-            path = [.editor]
-        }
+        path = [.editor]
     }
 
     func showResult(_ sticker: ComposedSticker) {
@@ -46,11 +41,9 @@ struct CreateFlowView: View {
 
     var body: some View {
         NavigationStack(path: $flow.path) {
-            SourcePickerView(onMedia: { flow.openEditor(with: $0) }, onYouTube: { flow.path.append(.youtube) }, onCancel: { onFinish(nil) })
+            SourcePickerView(onMedia: { flow.openEditor(with: $0) }, onCancel: { onFinish(nil) })
                 .navigationDestination(for: CreateRoute.self) { route in
                     switch route {
-                    case .youtube:
-                        YouTubeImportView(onMedia: { flow.openEditor(with: $0) })
                     case .editor:
                         if let editor = flow.editor {
                             EditorView(model: editor, onComposed: { flow.showResult($0) })

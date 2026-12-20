@@ -65,8 +65,8 @@ export function PrivacyText() {
           <li>StickerIt non ha account e non usa cookie, statistiche o pubblicità.</li>
           <li>Video, audio, foto e sticker vengono elaborati e salvati sul tuo dispositivo: non arrivano mai a noi.</li>
           <li>
-            Gli unici dati personali in gioco sono quelli tecnici che servono per consegnarti il sito, come l'indirizzo IP, e quelli che arrivano
-            ad altri servizi quando usi alcune funzioni delle app. Sono descritti qui sotto.
+            Gli unici dati personali in gioco sono quelli tecnici che servono per consegnarti il sito, come l'indirizzo IP. Le app non si
+            collegano a internet.
           </li>
         </ul>
       </Section>
@@ -112,8 +112,8 @@ export function PrivacyText() {
 
       <Section title="Le app per Android, iPhone e Windows">
         <p>
-          Funzionano senza account e non si collegano a server nostri: pacchetti, sticker e impostazioni restano nell'app, sul dispositivo. Alcune
-          funzioni, solo quando le usi, si collegano ad altri servizi:
+          Funzionano senza account e non si collegano a internet: pacchetti, sticker e impostazioni restano nell'app, sul dispositivo, e lavorano
+          solo sui file che scegli tu. I dati escono dall'app solo in questi casi, quando li fai tu:
         </p>
         <ul>
           <li>
@@ -121,18 +121,7 @@ export function PrivacyText() {
             <ExternalLink href="https://www.whatsapp.com/legal/privacy-policy-eea">l'informativa di WhatsApp</ExternalLink>.
           </li>
           <li>
-            <b>Creare uno sticker da un link</b>: l'app si collega direttamente al sito del link (per esempio YouTube o SoundCloud) per leggere e
-            scaricare il video o l'audio, come farebbe un browser. Quel sito riceve il tuo indirizzo IP e il link, e tratta i dati secondo la sua
-            informativa.
-          </li>
-          <li>
-            <b>iPhone</b>: se la lettura di un video di YouTube sul telefono non riesce e in Impostazioni è attivo <b>Server di riserva</b> (lo è
-            all'inizio), l'app si collega al servizio gratuito di YouTubeKit, gestito dall'autore della libreria, che riceve il link del video e il
-            tuo indirizzo IP. Puoi disattivarlo in Impostazioni.
-          </li>
-          <li>
-            <b>Windows</b>: la prima volta che crei uno sticker da un link il programma scarica yt-dlp e Deno da GitHub, e poi controlla una volta al
-            giorno se c'è una versione nuova di yt-dlp. GitHub riceve il tuo indirizzo IP.
+            <b>Condividere o salvare un file</b>: va all'app o alla cartella che scegli tu.
           </li>
           <li>
             <b>Invia al telefono</b> (Windows) e i codici QR: il pacchetto passa direttamente tra i tuoi dispositivi sulla rete locale, senza
@@ -176,16 +165,15 @@ export function LegalNotesText() {
 
       <Section title="Marchi">
         <p>
-          StickerIt non è affiliato a WhatsApp LLC, Meta Platforms, Google LLC, YouTube o SoundCloud, né da loro sponsorizzato o approvato.
-          WhatsApp è un marchio di WhatsApp LLC e YouTube è un marchio di Google LLC. Gli altri marchi citati appartengono ai rispettivi
-          proprietari e servono solo a indicare con cosa funziona StickerIt.
+          StickerIt non è affiliato a WhatsApp LLC o Meta Platforms, né da loro sponsorizzato o approvato. WhatsApp è un marchio di WhatsApp
+          LLC. Gli altri marchi citati appartengono ai rispettivi proprietari e servono solo a indicare con cosa funziona StickerIt.
         </p>
       </Section>
 
       <Section title="I contenuti che usi">
         <p>
           Video, audio e immagini li scegli tu, e sei tu a rispondere di come li usi. Usa solo contenuti che hai creato tu o che hai il diritto di
-          usare e condividere, rispetta le condizioni dei siti da cui provengono e i diritti delle persone che compaiono.
+          usare e condividere, e rispetta i diritti delle persone che compaiono.
         </p>
       </Section>
 
@@ -250,7 +238,6 @@ const components: Record<LegalPlatform, { title: string; items: Component[] }> =
       { name: 'AndroidX', license: 'Apache-2.0', url: 'https://developer.android.com/jetpack/androidx' },
       { name: 'Kotlin', license: 'Apache-2.0', url: 'https://kotlinlang.org' },
       { name: 'OkHttp e Okio', license: 'Apache-2.0', url: 'https://square.github.io/okhttp/' },
-      { name: 'NewPipe Extractor, con jsoup e Rhino', license: 'GPL-3.0, MIT e MPL-2.0', url: 'https://github.com/TeamNewPipe/NewPipeExtractor' },
     ],
   },
   windows: {
@@ -258,8 +245,6 @@ const components: Record<LegalPlatform, { title: string; items: Component[] }> =
     items: [
       { name: '.NET', license: 'MIT', url: 'https://github.com/dotnet/runtime' },
       { name: 'WebView2 SDK', license: 'BSD 3-Clause', url: 'https://www.nuget.org/packages/Microsoft.Web.WebView2' },
-      { name: 'yt-dlp, scaricato al primo uso dei link', license: 'Unlicense', url: 'https://github.com/yt-dlp/yt-dlp' },
-      { name: 'Deno, scaricato al primo uso dei link', license: 'MIT', url: 'https://github.com/denoland/deno' },
     ],
   },
   iphone: {
@@ -267,7 +252,6 @@ const components: Record<LegalPlatform, { title: string; items: Component[] }> =
     items: [
       { name: 'libwebp', license: 'BSD 3-Clause', url: 'https://chromium.googlesource.com/webm/libwebp' },
       { name: 'Opus', license: 'BSD 3-Clause', url: 'https://opus-codec.org' },
-      { name: 'YouTubeKit', license: 'MIT', url: 'https://github.com/alexeichhorn/YouTubeKit' },
     ],
   },
 }

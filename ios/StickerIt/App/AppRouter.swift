@@ -9,9 +9,29 @@ extension UTType {
 
 enum PackImportError: LocalizedError {
     case tooLarge
+    case badResponse(Int)
 
     var errorDescription: String? {
-        "Il pacchetto è troppo grande (più di 64 MB): non è un pacchetto creato con StickerIt."
+        switch self {
+        case .tooLarge:
+            return "Il pacchetto è troppo grande (più di 64 MB): non è un pacchetto creato con StickerIt."
+        case .badResponse(let status):
+            return "Il computer ha risposto con un errore (\(status)). Sul computer apri di nuovo Invia al telefono e riprova."
+        }
+    }
+}
+
+/// Packs from the Windows program are downloaded without following redirects: the pack has to come
+/// from the computer the person confirmed, as on Android.
+private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
 
@@ -104,9 +124,9 @@ final class AppRouter {
             } else {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 30
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: RefuseRedirects())
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    throw DownloadError.badResponse(http.statusCode)
+                    throw PackImportError.badResponse(http.statusCode)
                 }
                 if response.expectedContentLength > Self.maxPackBytes {
                     throw PackImportError.tooLarge

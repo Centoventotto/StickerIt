@@ -20,9 +20,6 @@ settings:
 packages:
   StickerKit:
     path: StickerKit
-  YouTubeKit:
-    url: https://github.com/alexeichhorn/YouTubeKit
-    from: 0.4.12
 
 targets:
   StickerIt:
@@ -48,8 +45,6 @@ targets:
     dependencies:
       - package: StickerKit
         product: StickerKit
-      - package: YouTubeKit
-        product: YouTubeKit
 
 schemes:
   StickerIt:

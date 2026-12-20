@@ -109,7 +109,7 @@ struct LibraryView: View {
         ContentUnavailableView {
             Label("Nessuno sticker", systemImage: "waveform")
         } description: {
-            Text("Crea sticker con l'audio da un video, una canzone o un link di YouTube, poi aggiungili a WhatsApp.")
+            Text("Crea sticker con l'audio da un video, una canzone o una foto, poi aggiungili a WhatsApp.")
         } actions: {
             Button {
                 router.newSticker()

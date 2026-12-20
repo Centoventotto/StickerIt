@@ -5,7 +5,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.publisher) private var publisher = SettingsDefault.publisher
     @AppStorage(SettingsKey.normalizeAudio) private var normalizeAudio = SettingsDefault.normalizeAudio
-    @AppStorage(SettingsKey.youTubeFallback) private var youTubeFallback = SettingsDefault.youTubeFallback
     @AppStorage(SettingsKey.defaultShape) private var defaultShape = SettingsDefault.defaultShape
     @AppStorage(SettingsKey.defaultOutline) private var defaultOutline = SettingsDefault.defaultOutline
 
@@ -38,14 +37,6 @@ struct SettingsView: View {
                 Text("Nuovi sticker")
             } footer: {
                 Text("Il volume uniforme porta tutti i suoni allo stesso livello, come consiglia WhatsApp.")
-            }
-
-            Section {
-                Toggle("Server di riserva", isOn: $youTubeFallback)
-            } header: {
-                Text("YouTube")
-            } footer: {
-                Text("Se la lettura del video sull'iPhone non riesce, StickerIt chiede gli indirizzi dei file al servizio gratuito di YouTubeKit. Il download resta sul tuo iPhone.")
             }
 
             Section {
@@ -84,7 +75,7 @@ struct HelpView: View {
                 title: "Creare uno sticker",
                 symbol: "wand.and.stars",
                 steps: [
-                    "Tocca Nuovo sticker e scegli un video, un audio (MP3, M4A, WAV), una foto o un link di YouTube.",
+                    "Tocca Nuovo sticker e scegli un video, un audio (MP3, M4A, WAV) o una foto.",
                     "Scorri l'onda sonora per scegliere la parte da usare, fino a 10 secondi.",
                     "Con Forma, Testo, Audio e Immagine sistemi l'aspetto. Trascina e pizzica l'anteprima per inquadrare.",
                     "Tocca Avanti, aggiungi qualche emoji e salva lo sticker in un pacchetto.",
@@ -168,7 +159,6 @@ struct LicensesView: View {
     private let components: [Component] = [
         Component(name: "libwebp", license: "BSD 3-Clause, Google", note: "Codifica e decodifica degli sticker animati WebP."),
         Component(name: "Opus", license: "BSD 3-Clause, Xiph.Org e altri", note: "Codifica dei suoni nel formato richiesto da WhatsApp."),
-        Component(name: "YouTubeKit", license: "MIT, Alexander Eichhorn", note: "Lettura dei video di YouTube sul dispositivo."),
     ]
 
     var body: some View {
@@ -221,7 +211,7 @@ struct LegalView: View {
     var body: some View {
         List {
             Section {
-                Text("StickerIt non ha account e non usa cookie, statistiche o pubblicità.")
+                Text("StickerIt non ha account e non usa cookie, statistiche o pubblicità, e non si collega a internet.")
                 Text("Video, audio, foto e sticker vengono elaborati e salvati sull'iPhone: non arrivano mai a noi.")
             } header: {
                 Text("In breve")
@@ -230,11 +220,9 @@ struct LegalView: View {
             Section {
                 Text("**WhatsApp**: quando aggiungi un pacchetto, l'app passa gli sticker a WhatsApp sull'iPhone. Da lì vale l'informativa di WhatsApp.")
                 Link("Informativa di WhatsApp", destination: LegalLinks.whatsApp)
-                Text("**Video da YouTube**: l'app si collega direttamente a YouTube per leggere e scaricare il video, come farebbe un browser. YouTube riceve il tuo indirizzo IP e il link.")
-                Text("**Server di riserva**: se la lettura sull'iPhone non riesce e in Impostazioni è attivo Server di riserva (lo è all'inizio), l'app si collega al servizio gratuito di YouTubeKit, gestito dall'autore della libreria, che riceve il link del video e il tuo indirizzo IP. Puoi disattivarlo in Impostazioni.")
                 Text("**Codici QR del programma per Windows**: il pacchetto passa direttamente dal computer all'iPhone sulla rete locale, senza passare da internet.")
             } header: {
-                Text("Quando l'app si collega a internet")
+                Text("Quando i dati escono dall'app")
             } footer: {
                 Text("Solo quando usi queste funzioni.")
             }
@@ -250,8 +238,8 @@ struct LegalView: View {
 
             Section {
                 Text("StickerIt è un progetto gratuito e open source di Centoventotto, senza scopo di lucro: non vende nulla e non mostra pubblicità.")
-                Text("Non è affiliato a WhatsApp LLC, Meta Platforms, Google LLC o YouTube, né da loro sponsorizzato o approvato. WhatsApp è un marchio di WhatsApp LLC e YouTube è un marchio di Google LLC.")
-                Text("Video, audio e immagini li scegli tu, e sei tu a rispondere di come li usi. Usa solo contenuti che hai creato tu o che hai il diritto di usare e condividere, rispetta le condizioni dei siti da cui provengono e i diritti delle persone che compaiono.")
+                Text("Non è affiliato a WhatsApp LLC o Meta Platforms, né da loro sponsorizzato o approvato. WhatsApp è un marchio di WhatsApp LLC.")
+                Text("Video, audio e immagini li scegli tu, e sei tu a rispondere di come li usi. Usa solo contenuti che hai creato tu o che hai il diritto di usare e condividere, e rispetta i diritti delle persone che compaiono.")
                 Text("StickerIt è fornito così com'è, senza garanzie di alcun tipo, nei limiti consentiti dalla legge.")
             } header: {
                 Text("Note legali")

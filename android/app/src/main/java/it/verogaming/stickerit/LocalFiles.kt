@@ -58,7 +58,7 @@ class WebAppPathHandler(private val assets: AssetManager) : WebViewAssetLoader.P
 }
 
 /**
- * Files the app hands to the page (YouTube downloads, files opened with the app): the page reads
+ * Files the app hands to the page (files opened with the app, packs from the QR code): the page reads
  * them with fetch() at https://appassets.androidplatform.net/api/files/<token>/<name>.
  */
 class ServedFiles(private val root: File) {

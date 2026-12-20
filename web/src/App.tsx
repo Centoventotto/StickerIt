@@ -20,7 +20,7 @@ import { PackView } from './ui/PackView.tsx'
 import { BrandMark } from './ui/shapes.tsx'
 
 type Modal =
-  | { kind: 'new-sticker'; file?: File | null; link?: string | null }
+  | { kind: 'new-sticker'; file?: File | null }
   | { kind: 'pack'; pack: StoredPack | null }
   | { kind: 'delete-pack'; pack: StoredPack }
   | { kind: 'settings' }
@@ -101,7 +101,7 @@ export function App() {
     setSidebarOpen(false)
   }
 
-  const newSticker = (file?: File | null, link?: string | null) => setModal({ kind: 'new-sticker', file: file ?? null, link: link ?? null })
+  const newSticker = (file?: File | null) => setModal({ kind: 'new-sticker', file: file ?? null })
 
   const importPack = async (file?: File) => {
     const chosen = file ?? (await pickFiles(`.${packFileExtension},application/json,application/vnd.stickerit+json`))[0]
@@ -168,7 +168,7 @@ export function App() {
     }
   }
 
-  // Files and links opened with the app ("Open with", "Share", the QR code of the Windows program).
+  // Files opened with the app ("Open with", "Share", the QR code of the Windows program).
   const incoming = useRef<(items: IncomingItems) => void>(() => undefined)
   incoming.current = (items) => {
     if (editor) {
@@ -186,8 +186,6 @@ export function App() {
           toast(errorMessage(error), 'error')
         }
       }
-      const link = items.links[0]
-      if (link) newSticker(null, link)
     })()
   }
   useEffect(() => {
@@ -334,7 +332,7 @@ export function App() {
                 <b>Scegli il contenuto</b>
                 <span>
                   {host.kind === 'android'
-                    ? 'Un video, un audio o una foto del telefono, o un link di YouTube.'
+                    ? 'Un video, un audio o una foto del telefono.'
                     : 'Un video, un audio o una foto, anche trascinandoli qui.'}
                 </span>
               </div>
@@ -370,7 +368,6 @@ export function App() {
       {modal?.kind === 'new-sticker' ? (
         <NewStickerDialog
           initialFile={modal.file}
-          initialLink={modal.link}
           onClose={() => setModal(null)}
           onOpen={(media) => {
             setModal(null)

@@ -36,17 +36,13 @@ Non è un audit indipendente né una garanzia di assenza di difetti: una revisio
 
 ## Cosa fanno le app
 
-**Connessioni.** Nessuna versione ha statistiche d'uso, pubblicità o account, e i contenuti non vengono caricati su server di StickerIt (non ne esistono). Le connessioni verso l'esterno sono solo queste:
+**Connessioni.** Nessuna versione ha statistiche d'uso, pubblicità o account, e i contenuti non vengono caricati su server di StickerIt (non ne esistono). Dalla versione 1.0.4 StickerIt non scarica più video da link: lavora solo sui file scelti da chi lo usa. Le app non si collegano a internet; l'unica connessione è questa:
 
-- **Link di YouTube**: YouTube (e gli altri siti supportati) per leggere e scaricare il video.
-- **iPhone**: se l'opzione **Server di riserva** è attiva (lo è all'inizio) e il telefono non riesce a leggere un link, YouTubeKit chiede l'indirizzo del video al suo server. L'opzione si spegne nelle Impostazioni.
-- **Windows**: al primo link, e poi una volta al giorno, GitHub per scaricare o aggiornare yt-dlp e Deno.
 - **Android e iPhone**: il computer della rete locale da cui si importa un pacchetto con il codice QR, dopo la conferma.
 
-**Programmi eseguiti.** Solo il programma per Windows avvia altri programmi:
+Il sito viene scaricato da GitHub Pages (e da Cloudflare per centoventotto.dev) come qualsiasi pagina web, poi lavora tutto nel browser.
 
-- `yt-dlp.exe` e `deno.exe`, scaricati dalle release ufficiali su GitHub e controllati con le somme SHA-256 pubblicate insieme ai file.
-- Stanno in `%LOCALAPPDATA%\StickerIt\tools`, girano senza finestra e senza privilegi di amministratore, e ricevono il link come argomento separato (non passa da una shell).
+**Programmi eseguiti.** Nessuna versione avvia altri programmi. I link http, https e `mailto:` si aprono nel browser o nel programma di posta predefinito, gli altri vengono ignorati.
 
 **Rete locale.** Il programma per Windows apre un piccolo server HTTP (porta 8787 o un'altra libera) solo mentre la finestra **Invia al telefono** è aperta, per al massimo 30 minuti. Senza il codice casuale contenuto nel QR non restituisce niente.
 
@@ -65,10 +61,9 @@ Non è un audit indipendente né una garanzia di assenza di difetti: una revisio
 
 - **Ponte JavaScript su Android.** Su Android il ponte tra pagina e app (`addJavascriptInterface`) è visibile a ogni frame della WebView. Accettato perché la WebView carica solo le pagine contenute nell'app: non ci sono frame e la navigazione verso altri siti si apre nel browser.
 - **Traffico HTTP su Android.** Android permette il traffico HTTP non cifrato perché il programma per Windows serve i pacchetti in HTTP sulla rete locale. Il codice accetta HTTP solo verso indirizzi della rete locale e dopo conferma; tutto il resto passa in HTTPS.
-- **yt-dlp e Deno.** Sono controllati con le somme SHA-256 della stessa release di GitHub, quindi la loro autenticità si basa su HTTPS e sull'account GitHub dei progetti. La firma GPG di yt-dlp non viene verificata. yt-dlp si aggiorna da solo una volta al giorno.
 - **File non firmati.** `StickerIt.exe` e `StickerIt.ipa` non sono firmati da un certificato di sviluppatore: Windows SmartScreen avvisa al primo avvio e l'IPA va firmata con il proprio Apple ID.
 - **Strumenti di sviluppo.** Con la variabile d'ambiente `STICKERIT_DEVTOOLS_PORT` il programma per Windows apre gli strumenti di sviluppo su quella porta di `localhost`. Senza la variabile restano spenti.
-- **Componenti esterni.** I componenti di terze parti (WebView2, Android System WebView, librerie elencate nel README, yt-dlp, Deno) non sono stati rivisti: sono usati alle versioni ufficiali più recenti.
+- **Componenti esterni.** I componenti di terze parti (WebView2, Android System WebView, librerie elencate nel README) non sono stati rivisti: sono usati alle versioni ufficiali più recenti.
 
 ## Limiti di questa revisione
 

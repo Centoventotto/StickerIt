@@ -24,7 +24,6 @@ internal sealed class AppServer : IDisposable
     private readonly MainForm form;
     private readonly Dictionary<string, string> resources = new(StringComparer.OrdinalIgnoreCase);
     private readonly ServedFiles files = new();
-    private readonly LinkDownloader links;
     private readonly PhoneShare phoneShare = new();
     private readonly List<string> queuedPaths = [];
     private bool pageReady;
@@ -32,7 +31,6 @@ internal sealed class AppServer : IDisposable
     public AppServer(MainForm form)
     {
         this.form = form;
-        links = new LinkDownloader(files);
         foreach (var name in Assembly.GetExecutingAssembly().GetManifestResourceNames())
         {
             if (name.StartsWith("www/", StringComparison.Ordinal)) resources[name[4..].Replace('\\', '/')] = name;
@@ -44,7 +42,6 @@ internal sealed class AppServer : IDisposable
 
     public void Dispose()
     {
-        links.Dispose();
         phoneShare.Dispose();
         files.Dispose();
     }
@@ -64,7 +61,7 @@ internal sealed class AppServer : IDisposable
             return;
         }
         var items = existing.Select(path => files.PublishExisting(path)).ToArray();
-        PostEvent("incoming", new { files = items, links = Array.Empty<string>() });
+        PostEvent("incoming", new { files = items });
     }
 
     public void PageReloading() => pageReady = false;
@@ -152,25 +149,6 @@ internal sealed class AppServer : IDisposable
                 MainForm.OpenExternal(json?["url"]?.GetValue<string>() ?? "");
                 return Json(core, new { ok = true });
             }
-
-            case ("POST", "link/start"):
-            {
-                var json = JsonNode.Parse(body) ?? throw new UserException("Richiesta non valida.");
-                var url = json["url"]?.GetValue<string>()?.Trim() ?? "";
-                if (!Uri.TryCreate(url, UriKind.Absolute, out var link) || (link.Scheme != Uri.UriSchemeHttp && link.Scheme != Uri.UriSchemeHttps))
-                {
-                    throw new UserException("Incolla un link completo, che inizia con https://");
-                }
-                var audioOnly = json["mode"]?.GetValue<string>() == "audio";
-                return Json(core, new { id = links.Start(url, audioOnly) });
-            }
-
-            case ("GET", "link/status"):
-                return Json(core, links.Status(query["id"] ?? ""));
-
-            case ("POST", "link/cancel"):
-                links.Cancel(query["id"] ?? "");
-                return Json(core, new { ok = true });
 
             case ("POST", "save"):
                 return Json(core, new { saved = await SaveAsync(query["name"] ?? "file", body) });
@@ -280,16 +258,10 @@ internal sealed class AppServer : IDisposable
     };
 }
 
-/// <summary>Files the page reads at /api/files/&lt;token&gt;/&lt;name&gt;: downloads and files opened with the program.</summary>
+/// <summary>Files the page reads at /api/files/&lt;token&gt;/&lt;name&gt;: files opened with the program.</summary>
 internal sealed class ServedFiles : IDisposable
 {
     private readonly ConcurrentDictionary<string, (string Path, string Mime)> entries = new();
-    private readonly string root = AppPaths.Sub("downloads");
-
-    public ServedFiles() => Clear();
-
-    /// <summary>An empty folder for one download; deleted when the program closes or starts again.</summary>
-    public string NewFolder() => Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
 
     /// <summary>Makes <paramref name="path"/> readable by the page; returns <c>{url, name}</c>.</summary>
     public object Publish(string path, string name, string mime)
@@ -319,21 +291,5 @@ internal sealed class ServedFiles : IDisposable
         }
     }
 
-    public void Dispose() => Clear();
-
-    private void Clear()
-    {
-        entries.Clear();
-        foreach (var folder in Directory.EnumerateDirectories(root))
-        {
-            try
-            {
-                Directory.Delete(folder, true);
-            }
-            catch (Exception)
-            {
-                // Still in use (a download being cancelled): it goes next time.
-            }
-        }
-    }
+    public void Dispose() => entries.Clear();
 }

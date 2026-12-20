@@ -39,8 +39,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // NewPipe Extractor uses java.nio APIs that need desugaring below Android 13.
-        isCoreLibraryDesugaringEnabled = true
     }
 
     lint {
@@ -70,8 +68,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }
 
 // The interface comes from the web app: `npm run build:android` in web/ puts it in assets/www.

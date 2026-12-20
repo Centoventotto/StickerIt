@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONException
@@ -28,6 +29,7 @@ import java.io.OutputStream
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** An error whose message is meant for the person using the app (in Italian). */
 class HostException(message: String) : Exception(message)
@@ -62,7 +64,6 @@ class AppHost(private val activity: MainActivity) {
 
     val files = ServedFiles(File(context.cacheDir, "served"))
     val uploads = Uploads(File(context.cacheDir, "uploads"))
-    private val links = LinkDownloads(files)
     private val store = StickerStore(context)
 
     private var webView: WebView? = null
@@ -85,7 +86,6 @@ class AppHost(private val activity: MainActivity) {
 
     fun dispose() {
         detach()
-        links.shutdown()
         executor.shutdown()
     }
 
@@ -123,15 +123,6 @@ class AppHost(private val activity: MainActivity) {
                 }
                 "app.open" -> {
                     openExternal(Uri.parse(args.getString("url")))
-                    reply.resolve(null)
-                }
-                "link.start" -> {
-                    val id = links.start(args.getString("url"), args.optString("mode", "video"))
-                    reply.resolve(JSONObject().put("id", id))
-                }
-                "link.status" -> reply.resolve(links.status(args.getString("id")))
-                "link.cancel" -> {
-                    links.cancel(args.getString("id"))
                     reply.resolve(null)
                 }
                 "file.save" -> saveFile(args, reply)
@@ -282,16 +273,14 @@ class AppHost(private val activity: MainActivity) {
         }
     }
 
-    // MARK: - Files and links opened with the app
+    // MARK: - Files opened with the app
 
     fun handleIntent(intent: Intent?) {
         intent ?: return
         val streams = ArrayList<Uri>()
-        val links = ArrayList<String>()
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { streams += it }
-                if (streams.isEmpty()) intent.getStringExtra(Intent.EXTRA_TEXT)?.let { links += findLinks(it) }
             }
             Intent.ACTION_VIEW -> {
                 val data = intent.data ?: return
@@ -305,7 +294,7 @@ class AppHost(private val activity: MainActivity) {
             }
             else -> return
         }
-        if (streams.isEmpty() && links.isEmpty()) return
+        if (streams.isEmpty()) return
         executor.execute {
             val received = JSONArray()
             var failed = false
@@ -319,13 +308,13 @@ class AppHost(private val activity: MainActivity) {
             }
             main.post {
                 if (failed) toast(R.string.open_failed)
-                deliverIncoming(JSONObject().put("files", received).put("links", JSONArray(links)))
+                deliverIncoming(JSONObject().put("files", received))
             }
         }
     }
 
     private fun deliverIncoming(items: JSONObject) {
-        if ((items.optJSONArray("files")?.length() ?: 0) == 0 && (items.optJSONArray("links")?.length() ?: 0) == 0) return
+        if ((items.optJSONArray("files")?.length() ?: 0) == 0) return
         if (pageReady) emit("incoming", items) else queuedIncoming += items
     }
 
@@ -402,8 +391,7 @@ class AppHost(private val activity: MainActivity) {
             try {
                 val request = Request.Builder().url(url.toString()).header("User-Agent", "StickerIt Android").build()
                 // No redirects: the pack has to come from the computer that was confirmed.
-                val client = Http.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
-                client.newCall(request).execute().use { response ->
+                packClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                     var fileName = safeFileName(Uri.decode(url.lastPathSegment.orEmpty()), "Pacchetto")
                     if (!fileName.endsWith(".$PACK_EXTENSION")) fileName += ".$PACK_EXTENSION"
@@ -415,7 +403,7 @@ class AppHost(private val activity: MainActivity) {
                         throw error
                     }
                     val item = files.publish(token, file, fileName, PACK_MIME_TYPE)
-                    main.post { deliverIncoming(JSONObject().put("files", JSONArray().put(item)).put("links", JSONArray())) }
+                    main.post { deliverIncoming(JSONObject().put("files", JSONArray().put(item))) }
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "Cannot download the pack", error)
@@ -423,9 +411,6 @@ class AppHost(private val activity: MainActivity) {
             }
         }
     }
-
-    private fun findLinks(text: String): List<String> =
-        Regex("https?://[^\\s<>\"']+").findAll(text).map { it.value.trimEnd('.', ',', ')', ';') }.toList()
 
     // MARK: - Helpers
 
@@ -517,6 +502,16 @@ class AppHost(private val activity: MainActivity) {
     companion object {
         private const val TAG = "StickerIt"
         private const val MAX_PACK_BYTES = 64L * 1024 * 1024
+
+        /** Packs from the Windows program on the local network: no redirects, short timeouts. */
+        private val packClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
 
         /** Files received from other apps: long videos fit, a stream that never ends does not. */
         private const val MAX_INCOMING_BYTES = 2L * 1024 * 1024 * 1024

@@ -41,15 +41,6 @@ export interface HostInfo {
   lanAddress?: string | null
 }
 
-export interface LinkDownloadStatus {
-  state: 'preparing' | 'downloading' | 'processing' | 'done' | 'error' | 'cancelled'
-  /** 0...1, or null when unknown. */
-  progress: number | null
-  message: string
-  title: string | null
-  files: { url: string; name: string }[]
-}
-
 export interface PhoneShare {
   /** Page opened by the phone's camera (inside the QR code): it opens the StickerIt app. */
   pageURL: string
@@ -58,10 +49,9 @@ export interface PhoneShare {
   expiresAt: number
 }
 
-/** Files and links handed to the app from outside: "Open with", "Share", a QR code. */
+/** Files handed to the app from outside: "Open with", "Share", a QR code. */
 export interface IncomingItems {
   files: { url: string; name: string }[]
-  links: string[]
 }
 
 export interface WhatsAppPackUpload {
@@ -96,7 +86,7 @@ const queuedIncoming: IncomingItems[] = []
 let backHandler: (() => boolean) | null = null
 
 function deliverIncoming(items: IncomingItems) {
-  if (items.files.length === 0 && items.links.length === 0) return
+  if (items.files.length === 0) return
   if (incomingListeners.size === 0) {
     queuedIncoming.push(items)
     return
@@ -107,13 +97,13 @@ function deliverIncoming(items: IncomingItems) {
 function handleEvent(type: string, data: unknown) {
   if (type === 'incoming') {
     const value = (data ?? {}) as Partial<IncomingItems>
-    deliverIncoming({ files: value.files ?? [], links: value.links ?? [] })
+    deliverIncoming({ files: Array.isArray(value.files) ? value.files : [] })
   } else if (type === 'resume') {
     for (const listener of resumeListeners) listener()
   }
 }
 
-/** Files or links opened with the app; items that arrived before the first listener are replayed. */
+/** Files opened with the app; items that arrived before the first listener are replayed. */
 export function onIncoming(listener: IncomingListener): () => void {
   incomingListeners.add(listener)
   for (const items of queuedIncoming.splice(0)) listener(items)
@@ -247,9 +237,6 @@ function unsupported(): never {
 
 export const host = {
   kind: hostKind,
-  /** Links from YouTube and other sites are downloaded by the app. */
-  canDownloadLinks: hostKind !== 'web',
-  linkPlaceholder: hostKind === 'android' ? 'Link di YouTube o SoundCloud' : 'Link di YouTube, TikTok, Instagram…',
   /** QR code that sends a pack to a phone on the same Wi-Fi. */
   canSendToPhone: hostKind === 'windows',
   /** Packs go straight into WhatsApp. */
@@ -265,23 +252,6 @@ export const host = {
     if (hostKind === 'android') return androidCall<HostInfo>('app.info')
     if (hostKind === 'windows') return api<HostInfo>('info')
     return Promise.resolve({ version: 'web' })
-  },
-
-  startLinkDownload(url: string, mode: 'video' | 'audio'): Promise<{ id: string }> {
-    if (hostKind === 'android') return androidCall('link.start', { url, mode })
-    if (hostKind === 'windows') return api('link/start', jsonBody({ url, mode }))
-    return Promise.reject(new Error('Per i link usa l\'app per iPhone o Android o il programma per Windows.'))
-  },
-
-  linkStatus(id: string): Promise<LinkDownloadStatus> {
-    if (hostKind === 'android') return androidCall('link.status', { id })
-    if (hostKind === 'windows') return api(`link/status?id=${encodeURIComponent(id)}`)
-    return Promise.reject(new Error('Download non disponibile.'))
-  },
-
-  async cancelLinkDownload(id: string): Promise<void> {
-    if (hostKind === 'android') await androidCall('link.cancel', { id })
-    else if (hostKind === 'windows') await api(`link/cancel?id=${encodeURIComponent(id)}`, { method: 'POST' })
   },
 
   /** A file the app made available to the page (downloads, files opened with the app). */

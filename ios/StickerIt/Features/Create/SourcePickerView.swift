@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 /// First step of a new sticker: where the sound and the picture come from.
 struct SourcePickerView: View {
     var onMedia: (ImportedMedia) -> Void
-    var onYouTube: () -> Void
     var onCancel: () -> Void
 
     @State private var videoItem: PhotosPickerItem?
@@ -21,12 +20,6 @@ struct SourcePickerView: View {
                 PhotosPicker(selection: $videoItem, matching: .videos) {
                     SourceRow(symbol: "video.fill", tint: Color(red: 0.94, green: 0.31, blue: 0.22),
                               title: "Video dalla libreria", detail: "Registrazioni e video salvati sull'iPhone")
-                }
-                Button {
-                    onYouTube()
-                } label: {
-                    SourceRow(symbol: "play.rectangle.fill", tint: Color(red: 0.86, green: 0.16, blue: 0.16),
-                              title: "Link di YouTube", detail: "Incolla il link di un video o di uno Short")
                 }
                 Button {
                     isPickingFile = true

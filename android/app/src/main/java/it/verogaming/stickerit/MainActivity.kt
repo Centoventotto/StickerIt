@@ -40,7 +40,7 @@ import java.util.Locale
 /**
  * The whole interface is the StickerIt web app (built into assets/www), shown in a WebView and
  * served from https://appassets.androidplatform.net. This activity hosts it and gives it what a
- * browser cannot: WhatsApp, the system file pickers and share sheet, YouTube links.
+ * browser cannot: WhatsApp, the system file pickers and share sheet, packs from the Windows program.
  */
 class MainActivity : ComponentActivity() {
 

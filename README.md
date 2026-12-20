@@ -1,17 +1,17 @@
 # StickerIt
 
-StickerIt crea sticker animati **con il suono** per WhatsApp partendo da un video, da un audio, da una foto o da un link di YouTube.
+StickerIt crea sticker animati **con il suono** per WhatsApp partendo da un video, da un audio o da una foto.
 
 | Versione | Cartella | Come si ottiene |
 | --- | --- | --- |
 | **iPhone** | `ios/` | App nativa in SwiftUI. GitHub Actions compila una IPA non firmata. |
-| **Android** | `android/` | App con l'interfaccia del sito e le parti native (WhatsApp, link di YouTube). GitHub Actions compila l'APK. |
-| **Windows** | `windows/` | Programma con la stessa interfaccia, link scaricati con yt-dlp e invio al telefono con un codice QR. GitHub Actions compila `StickerIt.exe`. |
-| **Sito** | `web/`, compilato in `docs/` | Lavora tutto nel browser, senza server. Accetta file, non link. GitHub Pages lo pubblica dalla cartella `docs/`. |
+| **Android** | `android/` | App con l'interfaccia del sito e le parti native (WhatsApp, file condivisi). GitHub Actions compila l'APK. |
+| **Windows** | `windows/` | Programma con la stessa interfaccia e invio al telefono con un codice QR. GitHub Actions compila `StickerIt.exe`. |
+| **Sito** | `web/`, compilato in `docs/` | Lavora tutto nel browser, senza server. GitHub Pages lo pubblica dalla cartella `docs/`. |
 
 ## Cosa fa
 
-- Importa video (MP4, MOV dell'iPhone, WebM), audio (MP3, M4A, WAV, OGG), foto e link di YouTube, Short compresi (app e programma per Windows).
+- Importa video (MP4, MOV dell'iPhone, WebM), audio (MP3, M4A, WAV, OGG) e foto dal dispositivo. StickerIt non scarica da link: lavora solo sui file che scegli.
 - Scegli fino a 10 secondi scorrendo l'onda sonora, oppure parti dal punto più forte. L'anteprima mostra lo sticker finito.
 - Inquadratura con trascinamento e zoom, forme (quadrato, arrotondato, cerchio; su iPhone anche il soggetto ritagliato), bordo bianco e testo.
 - Un audio senza immagine diventa un'onda sonora animata. Puoi usare una foto come copertina o un altro video come immagine.
@@ -81,7 +81,6 @@ Requisiti: iOS 17 o successivo; per i suoni WhatsApp 2.26.48.23 o successivo.
 Requisiti: Windows 10 o 11 a 64 bit con Microsoft Edge WebView2 (già presente in Windows 11 e nei Windows 10 aggiornati; se manca, il programma apre la pagina da cui scaricarlo). Per aggiornare sostituisci il file; per disinstallare cancella `StickerIt.exe` e la cartella `%LOCALAPPDATA%\StickerIt`.
 
 - I pacchetti e le impostazioni stanno in `%LOCALAPPDATA%\StickerIt`.
-- **Link**: al primo link il programma scarica dalle pagine ufficiali su GitHub [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [Deno](https://github.com/denoland/deno), che yt-dlp usa per YouTube. Controlla le somme SHA-256 pubblicate con ogni versione e aggiorna yt-dlp una volta al giorno, perché YouTube cambia spesso.
 - **Invia al telefono**: il telefono deve essere sulla stessa rete del computer. La prima volta Windows chiede se consentire l'accesso alla rete: consenti le reti private. Il pacchetto resta disponibile finché la finestra è aperta, al massimo 30 minuti.
 - Un file aperto con StickerIt (**Apri con**) o trascinato sulla finestra si apre nel programma, anche se è già avviato.
 
@@ -101,7 +100,7 @@ Il sito è online su **[centoventotto.dev/fun/stickerit](https://centoventotto.d
 - Il Worker di Cloudflare `stickerit-proxy` ([`cloudflare/stickerit-proxy.js`](cloudflare/stickerit-proxy.js)), sulla rotta `centoventotto.dev/fun/stickerit*`, legge le pagine da GitHub Pages a ogni richiesta. Un push di `docs/` aggiorna quindi anche centoventotto.dev; il Worker va ricaricato solo se cambia il suo file.
 - Le intestazioni di sicurezza di centoventotto.dev vengono da una regola di trasformazione della zona su Cloudflare. Per `/fun/stickerit` una seconda regola sostituisce la Content-Security-Policy con una che consente WebAssembly (`'wasm-unsafe-eval'`), le anteprime `blob:` e i font del sito, senza script inline.
 
-I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile. I link di YouTube non si possono scaricare da un sito: servono l'app o il programma per Windows.
+I pacchetti restano salvati nel browser. Funziona con Chrome, Edge, Safari e Firefox aggiornati. I video HEVC dell'iPhone si aprono solo nei browser che li sanno leggere; negli altri casi il sito spiega come esportarli in formato compatibile.
 
 ### Controllare i file scaricati
 
@@ -136,8 +135,8 @@ Conserva una copia del keystore: senza, le versioni future non possono aggiornar
 web/        interfaccia e motore degli sticker (React, TypeScript, Vite): sito, app Android e programma Windows
 docs/       il sito compilato (npm run build:pages in web/), pubblicato con GitHub Pages: non modificarlo a mano
 cloudflare/ Worker che serve il sito di GitHub Pages su centoventotto.dev/fun/stickerit
-android/    app Android in Kotlin: WebView con l'interfaccia, ContentProvider per WhatsApp, link con NewPipe Extractor
-windows/    programma Windows (.NET 11, WinForms e WebView2): link con yt-dlp, invio al telefono
+android/    app Android in Kotlin: WebView con l'interfaccia, ContentProvider per WhatsApp
+windows/    programma Windows (.NET 11, WinForms e WebView2): invio al telefono
 ios/
   StickerKit/   motore degli sticker per iPhone (Swift Package): WebP con libwebp, Opus/Ogg con libopus,
                 normalizzazione, ritaglio, testi, validazione, esportazione video, test
@@ -212,9 +211,9 @@ La build dell'interfaccia genera `licenses.txt` con la licenza di StickerIt e i 
 
 ## Componenti open source
 
-- **iPhone**: [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD 3-Clause) tramite [SDWebImage/libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode), [Opus](https://opus-codec.org) (BSD 3-Clause) tramite [alta/swift-opus](https://github.com/alta/swift-opus), [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) (MIT).
+- **iPhone**: [libwebp](https://chromium.googlesource.com/webm/libwebp) (BSD 3-Clause) tramite [SDWebImage/libwebp-Xcode](https://github.com/SDWebImage/libwebp-Xcode), [Opus](https://opus-codec.org) (BSD 3-Clause) tramite [alta/swift-opus](https://github.com/alta/swift-opus).
 - **Interfaccia** (sito, Android, Windows): [React](https://react.dev) (MIT), [Mediabunny](https://mediabunny.dev) (MPL-2.0), [jSquash WebP](https://github.com/jamsinclair/jSquash) (Apache-2.0, con libwebp), [@evan/opus](https://github.com/evanwashere/opus) (MIT, con libopus), [fflate](https://github.com/101arrowz/fflate) (MIT), [idb-keyval](https://github.com/jakearchibald/idb-keyval) (Apache-2.0), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT), [wasm-feature-detect](https://github.com/GoogleChromeLabs/wasm-feature-detect) (Apache-2.0), [Font Awesome Free](https://fontawesome.com) (icone CC BY 4.0, font OFL 1.1, codice MIT), [Inter](https://rsms.me/inter/) (OFL 1.1).
-- **Android**: [AndroidX](https://developer.android.com/jetpack/androidx) (Apache-2.0), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0). Per via di NewPipe Extractor, chi distribuisce l'APK ad altri deve rendere disponibile il codice sorgente dell'app sotto GPL-3.0.
-- **Windows**: [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (BSD 3-Clause); scaricati al primo uso dei link: [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) e [Deno](https://github.com/denoland/deno) (MIT).
+- **Android**: [AndroidX](https://developer.android.com/jetpack/androidx) (Apache-2.0), [Kotlin](https://kotlinlang.org) (Apache-2.0), [OkHttp](https://square.github.io/okhttp/) (Apache-2.0).
+- **Windows**: [.NET](https://github.com/dotnet/runtime) (MIT), [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (BSD 3-Clause).
 
 Usa contenuti di cui hai i diritti o per uso personale.

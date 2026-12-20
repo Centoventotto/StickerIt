@@ -14,6 +14,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
+        Task.Run(AppPaths.RemoveOldFolders);
         var form = new MainForm(args);
         instance.Listen(form.OpenFromOtherInstance);
         Application.Run(form);

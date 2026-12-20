@@ -265,18 +265,6 @@ a:hover {
   cursor: default;
 }
 
-.link-btn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-weight: 500;
-}
-
-.link-btn:hover {
-  text-decoration: underline;
-}
-
 /* MARK: - Form controls */
 
 .field {
@@ -1395,26 +1383,6 @@ input[type='range']:disabled {
 .source-option span {
   color: var(--text-3);
   font-size: 12px;
-}
-
-.link-row {
-  display: flex;
-  gap: 8px;
-}
-
-.divider-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-3);
-  font-size: 12px;
-}
-
-.divider-label::before,
-.divider-label::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--border);
 }
 
 /* MARK: - Editor */
